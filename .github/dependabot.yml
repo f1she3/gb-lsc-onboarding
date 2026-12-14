@@ -1,10 +1,17 @@
 version: 2
+# Commit headers are Conventional Commits (CONTRIBUTING.md, rule 2): "ci(deps): bump ...".
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
