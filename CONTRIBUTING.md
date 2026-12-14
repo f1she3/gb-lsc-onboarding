@@ -17,7 +17,7 @@ These rules apply to every change, from anyone.
 
 ```sh
 uv sync
-pre-commit install
+uv run pre-commit install
 # change, then:
 uv run pytest -q && uv run ruff check && uv run ansible-lint
 git commit -m "feat(script): create the credential with a gvmd-generated key"

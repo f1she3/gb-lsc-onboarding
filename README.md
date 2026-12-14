@@ -34,7 +34,7 @@ uv sync                    # tools for tests and lint
 uv run pytest -q
 uv run ruff check && uv run ruff format --check
 uv run ansible-lint
-pre-commit install         # commit message and secret checks
+uv run pre-commit install  # commit message and secret checks
 ```
 
 Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
