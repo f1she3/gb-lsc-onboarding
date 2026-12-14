@@ -1,5 +1,5 @@
 [project]
-name = "lsc-onboarding"
+name = "gb-lsc-onboarding"
 version = "0.0.0"
 description = "Onboard Linux hosts for authenticated scans in Greenbone Community Edition"
 readme = "README.md"

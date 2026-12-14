@@ -1,4 +1,4 @@
-# lsc-onboarding
+# gb-lsc-onboarding
 
 Onboard Linux hosts for authenticated scans (local security checks over SSH) in Greenbone Community Edition, in one run, without a private key ever leaving gvmd.
 

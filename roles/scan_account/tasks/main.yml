@@ -60,7 +60,7 @@
   ansible.builtin.copy:
     dest: "{{ scan_account_sshd_dropin_dir }}/{{ scan_account_user }}.conf"
     content: |
-      # Managed by the scan_account role (lsc-onboarding).
+      # Managed by the scan_account role (gb-lsc-onboarding).
       # The scan account logs in with its key and runs commands, nothing more.
       Match User {{ scan_account_user }}
           AuthorizedKeysFile {{ scan_account_keys_dir }}/%u
