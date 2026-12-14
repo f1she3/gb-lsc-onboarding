@@ -20,7 +20,7 @@ The example playbook, `playbooks/onboard.yml`, wires both sides together.
 
 ## Access to your hosts
 
-Ansible logs in to each host with your own account, which needs sudo. The playbook checks this before anything else: a host it cannot log in to, or use sudo on, gets a message naming the fix, and nothing is created in Greenbone for it.
+Ansible logs in to each host with your own account, which needs sudo. The playbook checks this before anything else: a host it cannot log in to, or become root on, gets a message naming the fix, and nothing is created in Greenbone for it. A host key that changed since your last login stops that host: verify the new fingerprint through a channel you trust before you accept it.
 
 | How you log in to your hosts today | Run |
 |---|---|

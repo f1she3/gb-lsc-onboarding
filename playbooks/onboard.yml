@@ -5,7 +5,7 @@
 # list) and scan_account_source; examples/inventory.example.ini shows both.
 # Logging in with a password (-k, -K) or a key: README.md, "Access to your hosts".
 
-# Before anything changes, in gvmd or on a host: a host Ansible cannot log in to, or use sudo on,
+# Before anything changes, in gvmd or on a host: a host Ansible cannot log in to, or become root on,
 # gets a message naming the fix and leaves the run (docs/design.md, D7).
 - name: Check access to every host
   hosts: scan_targets
@@ -21,8 +21,12 @@
       run_once: true
       any_errors_fatal: true
 
-    - name: SSH login
+    # Logging in needs no privilege. A task variable, not the become keyword: an inventory's
+    # ansible_become outranks keywords, and would turn this check into a sudo check.
+    - name: SSH login, without privileges
       ansible.builtin.ping:
+      vars:
+        ansible_become: false
       ignore_unreachable: true
       register: lsc_onboarding_login
 
@@ -35,56 +39,81 @@
         lsc_onboarding_error: "{{ lsc_onboarding_login.msg | default('') | regex_replace('^Task failed: ', '') | trim }}"
         lsc_onboarding_cause: >-
           {{ 'refused' if 'Permission denied' in lsc_onboarding_error
-             else 'host_key' if 'Host key verification failed' in lsc_onboarding_error
+             else 'host_key_changed' if 'REMOTE HOST IDENTIFICATION HAS CHANGED' in lsc_onboarding_error
+             else 'host_key_unknown' if 'Host key verification failed' in lsc_onboarding_error
              else 'no_answer' }}
         lsc_onboarding_address: "{{ ansible_host | default(inventory_hostname) }}"
         lsc_onboarding_login_name: >-
           {{ (ansible_user ~ '@') if ansible_user is defined else '' }}{{ lsc_onboarding_address }}
+        # How known_hosts names the host: [address]:port when the port is not 22.
+        lsc_onboarding_known_name: >-
+          {{ ('[' ~ lsc_onboarding_address ~ ']:' ~ ansible_port)
+             if (ansible_port | default(22) | int) != 22 else lsc_onboarding_address }}
         lsc_onboarding_hints:
           refused: >-
             {{ lsc_onboarding_login_name }} refused the login. If you log in with a password,
             install your key once with `ssh-copy-id {{ ('-p ' ~ ansible_port ~ ' ') if ansible_port is defined else '' }}{{ lsc_onboarding_login_name }}`,
             or rerun with -k to be asked for it. If you log in with a key, load it with
             `ssh-add`, or set ansible_user to the account it opens.
-          host_key: >-
-            The host key of {{ lsc_onboarding_address }} is unknown, or has changed. Log in once
-            with ssh, check the key fingerprint it shows, and accept it.
+          host_key_unknown: >-
+            This machine does not know the host key of {{ lsc_onboarding_address }} yet. Log in
+            once with ssh, compare the fingerprint it shows with one you get through a channel
+            you trust (the host's console, or its administrator), and accept it only if they match.
+          host_key_changed: >-
+            STOP: the host key of {{ lsc_onboarding_address }} has CHANGED since this machine
+            last logged in to it. The host may have been reinstalled, or someone may be between
+            you and the host (a man-in-the-middle attack). Verify the new key fingerprint through
+            a channel you trust (the host's console, or its administrator) before anything else.
+            Only if it matches, remove the old key with `ssh-keygen -R '{{ lsc_onboarding_known_name }}'`
+            and rerun.
           no_answer: >-
             {{ lsc_onboarding_address }} did not answer ({{ lsc_onboarding_error }}). Check its
             address in the inventory, and the network between this machine and the host.
       when: lsc_onboarding_login.unreachable | default(false)
 
-    - name: Sudo
+    # The become keyword of the onboarding play below, so that an inventory turning it off
+    # (ansible_become) or naming another user (ansible_become_user) shows here: only uid 0 goes on.
+    - name: Root, through sudo
       ansible.builtin.command:
-        argv: ["true"]
+        argv: [id, -u]
       become: true
       changed_when: false
       check_mode: false
       ignore_errors: true # explained by the next task
-      register: lsc_onboarding_sudo
+      register: lsc_onboarding_root
 
-    - name: Explain why sudo failed
+    - name: Explain why Ansible is not root
       ansible.builtin.fail:
         msg: >-
           {{ lsc_onboarding_hints[lsc_onboarding_cause] }}
           Nothing was created in Greenbone for this host. See README.md, "Access to your hosts".
       vars:
+        lsc_onboarding_uid: "{{ lsc_onboarding_root.stdout | default('') | trim }}"
         # Sudo's own refusal ("... is not in the sudoers file.") comes back as the module's output.
         lsc_onboarding_error: >-
-          {{ ((lsc_onboarding_sudo.module_stdout | default('') | trim)
-              or (lsc_onboarding_sudo.msg | default('') | regex_replace('^Task failed: ', '') | trim))
+          {{ ((lsc_onboarding_root.module_stdout | default('') | trim)
+              or (lsc_onboarding_root.msg | default('') | regex_replace('^Task failed: ', '') | trim))
              | regex_replace('\.$', '') }}
         lsc_onboarding_cause: >-
-          {{ 'missing' if lsc_onboarding_error is search('Missing \S+ password')
+          {{ 'other_user' if (ansible_become_user | default('root')) != 'root'
+             else 'not_root' if lsc_onboarding_root is succeeded
+             else 'missing' if lsc_onboarding_error is search('Missing \S+ password')
              else 'incorrect' if lsc_onboarding_error is search('Incorrect \S+ password')
              else 'refused' }}
         lsc_onboarding_hints:
+          other_user: >-
+            The inventory sets ansible_become_user to {{ ansible_become_user | default('') }}
+            for this host. Onboarding needs root on the host: remove it, or set it to root.
+          not_root: >-
+            Ansible ran as uid {{ lsc_onboarding_uid }} on this host, not as root: the inventory
+            or ansible.cfg turns privilege escalation off (ansible_become) or names another user
+            (ansible_become_user). Onboarding needs root on the host.
           missing: Sudo asks for a password on this host. Rerun with -K to be asked for it.
           incorrect: Sudo refused the password given with -K.
           refused: >-
             {{ ansible_user | default('This account') }} cannot use sudo on this host
             ({{ lsc_onboarding_error }}). Onboarding needs root on the host, through sudo.
-      when: lsc_onboarding_sudo is failed
+      when: lsc_onboarding_root is failed or lsc_onboarding_uid != '0'
 
 - name: Onboard hosts for authenticated scans
   hosts: scan_targets

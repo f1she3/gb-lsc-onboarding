@@ -44,7 +44,7 @@ They would also forbid pty allocation. The feed's package gathering requests a p
 
 ## D7 - Access is checked first, and passwords stay Ansible's
 
-The playbook's first play logs in to every host and tries sudo, before the Greenbone side runs. A host that fails gets a message naming the fix (`ssh-copy-id`, `-k`, `-K`, the host key, the network) and leaves the run, so nothing is created in gvmd for a host the role cannot configure. Without it, the first error would be Ansible's own, at fact gathering.
+The playbook's first play logs in to every host without privileges, then runs `id -u` with the onboarding play's own `become`, and lets only uid 0 go on, before the Greenbone side runs. Inventory variables (`ansible_become`, `ansible_become_user`) outrank play keywords: the login check sets `ansible_become: false` as a task variable to stay unprivileged, and the uid check catches an inventory that turns escalation off or names another user. A host that fails gets a message naming the fix (`ssh-copy-id`, `-k`, `-K`, the become settings, the network) and leaves the run, so nothing is created in gvmd for a host the role cannot configure. An unknown host key and a changed one get different messages: a changed key means stop and verify the new fingerprint through a trusted channel. `tests/test_playbook.py` runs the playbook against local stand-ins, in normal and check mode, and checks which hosts reach the onboarding play.
 
 The operator's passwords go through Ansible's prompts (`-k`, `-K`) and stay in memory for the run; the tool stores none. ansible-core 2.19 or later is required: its default `ssh_askpass` mechanism answers the SSH password prompt without `sshpass`. The playbook stops at once on an older version.
 
