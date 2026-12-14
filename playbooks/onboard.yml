@@ -1,0 +1,26 @@
+---
+# Onboard every host of the inventory for authenticated scans: Greenbone side, then host side.
+#   uv run ansible-playbook -i <inventory> playbooks/onboard.yml --check --diff
+# The inventory sets lsc_onboarding_gvm_script (how the controller runs the script, an argv
+# list) and scan_account_source; examples/inventory.example.ini shows both.
+- name: Onboard hosts for authenticated scans
+  hosts: scan_targets
+  become: true
+  pre_tasks:
+    - name: Greenbone side, credential, target, schedule, task and public key
+      ansible.builtin.command:
+        argv: >-
+          {{ lsc_onboarding_gvm_script
+             + [inventory_hostname, ansible_host | default(inventory_hostname)]
+             + (['--dry-run'] if ansible_check_mode else []) }}
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      throttle: 1 # hosts share the schedule: create it once
+      register: lsc_onboarding_greenbone
+      changed_when: "': created' in lsc_onboarding_greenbone.stderr"
+  roles:
+    - role: scan_account
+      vars:
+        scan_account_pubkey: "{{ lsc_onboarding_greenbone.stdout | trim }}"
+      when: lsc_onboarding_greenbone.stdout | trim | length > 0

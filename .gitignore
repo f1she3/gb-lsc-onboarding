@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.retry
+# Real inventories and secrets stay out of the repository.
+inventory.ini
+*.conf.local
+.env

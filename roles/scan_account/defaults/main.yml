@@ -1,0 +1,28 @@
+---
+# Every setting of the role lives here: role defaults have the lowest precedence, so inventory
+# values always win (docs/design.md, D3). Never add a vars/ directory to this role.
+
+# The account Greenbone logs in with.
+scan_account_user: gvmscan
+
+# The public key gvmd generated for this host, as scripts/onboard-ssh-host.gmp.py prints it.
+scan_account_pubkey: ""
+
+# Comma-separated addresses the host sees the scanner connect from, written into from=.
+# Required, unless scan_account_allow_any_source is true (docs/threat-model.md).
+scan_account_source: ""
+scan_account_allow_any_source: false
+
+# Root-owned directory that holds the scan account's key file.
+scan_account_keys_dir: /etc/ssh/authorized_keys
+
+scan_account_sshd: /usr/sbin/sshd
+scan_account_sshd_config: /etc/ssh/sshd_config
+scan_account_sshd_dropin_dir: /etc/ssh/sshd_config.d
+
+# The sshd unit to reload, by OS family. Empty skips the reload, for tests.
+scan_account_sshd_service_by_family:
+  Debian: ssh
+  RedHat: sshd
+  Suse: sshd
+scan_account_sshd_service: "{{ scan_account_sshd_service_by_family[ansible_facts['os_family']] | default('sshd') }}"

@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: scan_account
+  namespace: f1she3
+  author: f1she3
+  description: Unprivileged, key-only SSH account for Greenbone authenticated scans
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Debian
+      versions: [bookworm, trixie]
+    - name: Ubuntu
+      versions: [noble]
+    - name: EL
+      versions: ["9"]
+  galaxy_tags: [security, ssh, vulnerability, scanning]
+dependencies: []

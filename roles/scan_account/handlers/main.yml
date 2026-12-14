@@ -1,0 +1,6 @@
+---
+- name: Reload sshd
+  ansible.builtin.service:
+    name: "{{ scan_account_sshd_service }}"
+    state: reloaded
+  when: scan_account_sshd_service | length > 0

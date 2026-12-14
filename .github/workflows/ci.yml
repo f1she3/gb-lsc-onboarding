@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token, no repository secret: this workflow only ever sees fictive data.
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: 0.13.13
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          python -m pip install "uv==${UV_VERSION}"
+          uv sync --frozen
+      - name: Lint
+        run: |
+          uv run ruff check
+          uv run ruff format --check
+          uv run ansible-lint
+      - name: Playbook syntax
+        run: uv run ansible-playbook -i examples/inventory.example.ini playbooks/onboard.yml --syntax-check
+      - name: Tests
+        run: uv run pytest -q
+      - name: Commit messages follow CONTRIBUTING.md
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            range="${BASE}..${HEAD}"
+          else
+            range="$HEAD" # first push or rewritten history: every commit
+          fi
+          status=0
+          for sha in $(git rev-list "$range"); do
+            msg="$(git log -1 --format=%B "$sha")"
+            if ! printf '%s\n' "$msg" | head -1 | grep -qE '^(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: \S'; then
+              echo "::error::$sha: header is not a Conventional Commit"; status=1
+            fi
+            if printf '%s\n' "$msg" | grep -qiE '[àâäçéèêëîïôöûùüÿœæ]'; then
+              echo "::error::$sha: message is not in English"; status=1
+            fi
+            if printf '%s\n' "$msg" | grep -qiE 'generated (with|by)\b|co-authored-by:.*noreply@|^[a-z]+-session:'; then
+              echo "::error::$sha: message carries a tool attribution"; status=1
+            fi
+          done
+          exit $status
+      - name: Gitleaks, full history
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "${GITLEAKS_SHA256}  $archive" | sha256sum --check
+          tar -xzf "$archive" gitleaks
+          ./gitleaks git --redact --no-banner --config .gitleaks.toml

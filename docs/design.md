@@ -1,0 +1,56 @@
+# Design
+
+Decisions are numbered and kept. A change of mind adds an entry that supersedes an older one.
+
+## Problem
+
+Greenbone runs local security checks when it can log in to a host over SSH: it reads the installed packages and compares them with the advisories in its feed. Setting this up takes, per host, a credential in gvmd, a target, a task and a schedule, and on the host an account that accepts the credential's key. Greenbone documents these steps for its web interface, one host at a time, and every manual step can weaken the host it is meant to assess.
+
+## Scope
+
+- In: Linux hosts reachable over SSH, from Greenbone Community Edition (gvmd reached over a unix socket, TLS or SSH).
+- Out, for now: Windows (SMB, WinRM), network devices and hypervisors, privilege escalation, agent-based scanning.
+
+## D1 - gvmd generates the key pair
+
+The credential is created without a private key, so gvmd generates the pair and keeps the private key in its encrypted credential store. Only the public key is read back (credential format `key`) and installed on the host.
+
+Rejected: a key generated on the controller and uploaded, which leaves a copy of the private key outside gvmd. This is what gvm-tools' `create-credentials-from-csv.gmp.py` does, from a key file.
+
+## D2 - The Greenbone side is a gvm-tools script
+
+`scripts/onboard-ssh-host.gmp.py` runs with `gvm-script`. Every Community Edition install already has it (the compose file ships a `gvm-tools` service), and it speaks GMP over a unix socket, TLS or SSH. The script needs no package of its own and follows gvm-tools conventions, so it can be proposed to `greenbone/gvm-tools` unchanged.
+
+Rejected: a Python package or an Ansible module of our own, one more dependency on the controller; the `greenbone_gvm` Ansible collection, unmaintained (a single 2024 release, python-gvm pinned, `admin` in its examples).
+
+## D3 - The host side is an Ansible role, configured by role defaults only
+
+Role defaults have the lowest precedence in Ansible, so inventory values always apply. A play var or a role `vars/` file outranks the inventory and silently drops its value: in the lab setup this project comes from, that dropped the `from=` restriction without any error. A test forbids `roles/*/vars/`.
+
+## D4 - The scan account
+
+- A dedicated account with no usable password, no sudo and no extra group. The password field is `*`, which matches nothing; not `!` (`usermod -L`), which sshd treats as a locked account when `UsePAM no` and then refuses even key logins (seen on a Debian 13 cloud image). Its shell is `/bin/bash`: Greenbone's commands use sh syntax, which an administrator's fish or zsh would break.
+- One key, the one gvmd generated, with `from=` set to the scanner's addresses. `from=` is required: the role fails without it, unless `scan_account_allow_any_source` is true, which the threat model documents.
+- The key file belongs to root (`/etc/ssh/authorized_keys/%u`, set by `AuthorizedKeysFile` in a `Match User` drop-in). With `~/.ssh/authorized_keys`, whoever logs in with the key could rewrite the file, drop `from=` and add a key usable from anywhere. A leftover `~/.ssh/authorized_keys` is removed.
+- The drop-in allows public key authentication only, and disables TCP, agent and stream-local forwarding, X11 and tunnels. It is validated with `sshd -t` before it replaces anything, and the role ends by reading sshd's effective settings with `sshd -T -C`.
+
+## D5 - Create, never modify, by default
+
+The script creates what is missing and reuses what exists under the expected name, so a rerun is a check. A conflicting object (another host, another login) stops it with a message saying what to delete. Changes need explicit modes, still to design (open question 3).
+
+## D6 - Not enabled yet: `restrict` and `PermitTTY no`
+
+They would also forbid pty allocation. The feed's package gathering requests a pty for some systems (network appliances, in what was read), and Linux hosts have not been verified without one. To enable once a scan shows that Linux checks work without a pty.
+
+## Open questions
+
+1. Key type and size: gvmd generated an RSA key in the lab. Check whether it can generate Ed25519 or ECDSA keys, and document what it does.
+2. Schedules: DTSTART is written in UTC next to the time zone, as the web interface does. Check what gvmd does across a daylight saving change.
+3. Lifecycle: key rotation (delete the credential, rerun), moving a task to another schedule, and removing a host on both sides.
+4. GMP credentials for `gvm-script`: a gvm-tools configuration file readable by the controller user only, never a command-line argument.
+5. Alive test: the lab used "Consider Alive" behind Docker Desktop's NAT. ICMP may work, and would report a host that is off as dead instead of returning an empty report.
+6. Distributions: run the role in CI containers on Debian 12 and 13, Ubuntu 24.04 and Rocky Linux 9.
+
+## Upstream
+
+The script is the part to propose to `greenbone/gvm-tools` (`scripts/`), after asking the maintainers on the Greenbone community forum. The role stays here: Greenbone does not ship Ansible content.
