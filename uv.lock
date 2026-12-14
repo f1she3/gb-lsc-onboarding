@@ -495,7 +495,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "ansible-core", specifier = ">=2.16" },
+    { name = "ansible-core", specifier = ">=2.19" },
     { name = "ansible-lint", specifier = ">=24" },
     { name = "pre-commit", specifier = ">=4" },
     { name = "pytest", specifier = ">=8" },

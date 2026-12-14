@@ -42,6 +42,12 @@ The script creates what is missing and reuses what exists under the expected nam
 
 They would also forbid pty allocation. The feed's package gathering requests a pty for some systems (network appliances, in what was read), and Linux hosts have not been verified without one. To enable once a scan shows that Linux checks work without a pty.
 
+## D7 - Access is checked first, and passwords stay Ansible's
+
+The playbook's first play logs in to every host and tries sudo, before the Greenbone side runs. A host that fails gets a message naming the fix (`ssh-copy-id`, `-k`, `-K`, the host key, the network) and leaves the run, so nothing is created in gvmd for a host the role cannot configure. Without it, the first error would be Ansible's own, at fact gathering.
+
+The operator's passwords go through Ansible's prompts (`-k`, `-K`) and stay in memory for the run; the tool stores none. ansible-core 2.19 or later is required: its default `ssh_askpass` mechanism answers the SSH password prompt without `sshpass`. The playbook stops at once on an older version.
+
 ## Open questions
 
 1. Key type and size: gvmd generated an RSA key in the lab. Check whether it can generate Ed25519 or ECDSA keys, and document what it does.

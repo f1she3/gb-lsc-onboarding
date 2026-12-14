@@ -5,7 +5,7 @@ galaxy_info:
   author: f1she3
   description: Unprivileged, key-only SSH account for Greenbone authenticated scans
   license: GPL-3.0-or-later
-  min_ansible_version: "2.16"
+  min_ansible_version: "2.19"
   platforms:
     - name: Debian
       versions: [bookworm, trixie]

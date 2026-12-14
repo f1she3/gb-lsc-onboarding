@@ -3,6 +3,89 @@
 #   uv run ansible-playbook -i <inventory> playbooks/onboard.yml --check --diff
 # The inventory sets lsc_onboarding_gvm_script (how the controller runs the script, an argv
 # list) and scan_account_source; examples/inventory.example.ini shows both.
+# Logging in with a password (-k, -K) or a key: README.md, "Access to your hosts".
+
+# Before anything changes, in gvmd or on a host: a host Ansible cannot log in to, or use sudo on,
+# gets a message naming the fix and leaves the run (docs/design.md, D7).
+- name: Check access to every host
+  hosts: scan_targets
+  gather_facts: false # gathering facts needs the login this play checks
+  tasks:
+    - name: Ansible-core is recent enough
+      ansible.builtin.assert:
+        that: ansible_version.full is version('2.19', '>=')
+        fail_msg: >-
+          This playbook needs ansible-core 2.19 or later, this is {{ ansible_version.full }}:
+          run it with `uv run ansible-playbook`, after `uv sync`.
+        quiet: true
+      run_once: true
+      any_errors_fatal: true
+
+    - name: SSH login
+      ansible.builtin.ping:
+      ignore_unreachable: true
+      register: lsc_onboarding_login
+
+    - name: Explain why the SSH login failed
+      ansible.builtin.fail:
+        msg: >-
+          {{ lsc_onboarding_hints[lsc_onboarding_cause] }}
+          Nothing was created in Greenbone for this host. See README.md, "Access to your hosts".
+      vars:
+        lsc_onboarding_error: "{{ lsc_onboarding_login.msg | default('') | regex_replace('^Task failed: ', '') | trim }}"
+        lsc_onboarding_cause: >-
+          {{ 'refused' if 'Permission denied' in lsc_onboarding_error
+             else 'host_key' if 'Host key verification failed' in lsc_onboarding_error
+             else 'no_answer' }}
+        lsc_onboarding_address: "{{ ansible_host | default(inventory_hostname) }}"
+        lsc_onboarding_login_name: >-
+          {{ (ansible_user ~ '@') if ansible_user is defined else '' }}{{ lsc_onboarding_address }}
+        lsc_onboarding_hints:
+          refused: >-
+            {{ lsc_onboarding_login_name }} refused the login. If you log in with a password,
+            install your key once with `ssh-copy-id {{ ('-p ' ~ ansible_port ~ ' ') if ansible_port is defined else '' }}{{ lsc_onboarding_login_name }}`,
+            or rerun with -k to be asked for it. If you log in with a key, load it with
+            `ssh-add`, or set ansible_user to the account it opens.
+          host_key: >-
+            The host key of {{ lsc_onboarding_address }} is unknown, or has changed. Log in once
+            with ssh, check the key fingerprint it shows, and accept it.
+          no_answer: >-
+            {{ lsc_onboarding_address }} did not answer ({{ lsc_onboarding_error }}). Check its
+            address in the inventory, and the network between this machine and the host.
+      when: lsc_onboarding_login.unreachable | default(false)
+
+    - name: Sudo
+      ansible.builtin.command:
+        argv: ["true"]
+      become: true
+      changed_when: false
+      check_mode: false
+      ignore_errors: true # explained by the next task
+      register: lsc_onboarding_sudo
+
+    - name: Explain why sudo failed
+      ansible.builtin.fail:
+        msg: >-
+          {{ lsc_onboarding_hints[lsc_onboarding_cause] }}
+          Nothing was created in Greenbone for this host. See README.md, "Access to your hosts".
+      vars:
+        # Sudo's own refusal ("... is not in the sudoers file.") comes back as the module's output.
+        lsc_onboarding_error: >-
+          {{ ((lsc_onboarding_sudo.module_stdout | default('') | trim)
+              or (lsc_onboarding_sudo.msg | default('') | regex_replace('^Task failed: ', '') | trim))
+             | regex_replace('\.$', '') }}
+        lsc_onboarding_cause: >-
+          {{ 'missing' if lsc_onboarding_error is search('Missing \S+ password')
+             else 'incorrect' if lsc_onboarding_error is search('Incorrect \S+ password')
+             else 'refused' }}
+        lsc_onboarding_hints:
+          missing: Sudo asks for a password on this host. Rerun with -K to be asked for it.
+          incorrect: Sudo refused the password given with -K.
+          refused: >-
+            {{ ansible_user | default('This account') }} cannot use sudo on this host
+            ({{ lsc_onboarding_error }}). Onboarding needs root on the host, through sudo.
+      when: lsc_onboarding_sudo is failed
+
 - name: Onboard hosts for authenticated scans
   hosts: scan_targets
   become: true
