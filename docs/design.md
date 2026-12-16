@@ -48,13 +48,24 @@ The playbook's first play logs in to every host without privileges, then runs `i
 
 The operator's passwords go through Ansible's prompts (`-k`, `-K`) and stay in memory for the run; the tool stores none. ansible-core 2.19 or later is required: its default `ssh_askpass` mechanism answers the SSH password prompt without `sshpass`. The playbook stops at once on an older version.
 
+## D8 - The script's names, options and defaults
+
+- **Names**: `<prefix>-<name>-ssh` (credential), `<prefix>-<name>` (target), `<prefix>-<name> authenticated` (task) and `<prefix>-daily-<HHMM>` (schedule), with `--prefix lsc` by default. `<name>` is the inventory name, unchanged: letters, digits, dots, dashes and underscores, so full domain names work. Rejected: mapping it to a slug, where two hosts could get the same names. `--prefix` also takes over objects that another tool created under the same pattern.
+- **Options go after `<name> <host>`.** gvm-script parses the whole command line before the script does, and hands over the options it does not know separately (`args.script_args`). From Python 3.12 on, in `--prefix lab web-01 192.0.2.10` it takes `lab` for the first argument. So the options common to every host have their own inventory variable, `lsc_onboarding_gvm_options`, and do not go at the end of `lsc_onboarding_gvm_script`.
+- **The playbook passes what both sides must agree on**: the scan account (`scan_account_user`) and the SSH port (`ansible_port`, when the inventory sets it).
+- **Conflicts are checked before the first creation** (D5), so a refused host leaves nothing behind. Besides another host or login: a target with another credential, because the host would get a key the scanner does not use, or with another port. A task moved to another schedule is not a conflict: it stays there, and a note says so.
+- **Alive test: "Consider Alive"** (open question 5). The target is one host that was just named. With a ping test, a host or a NAT that drops pings is reported dead and silently not scanned. The cost is a host that is off: it gives an empty report after a slow scan. `--alive-test` changes it.
+- **Time zone: UTC**, unless `--timezone` says otherwise. An existing schedule in another time zone stops the onboarding of a new host.
+
+`tests/test_onboard_script.py` checks this against a fake gvmd, through python-gvm's parser, and runs the playbook's command line under the real gvm-script.
+
 ## Open questions
 
 1. Key type and size: gvmd generated an RSA key in the lab. Check whether it can generate Ed25519 or ECDSA keys, and document what it does.
 2. Schedules: DTSTART is written in UTC next to the time zone, as the web interface does. Check what gvmd does across a daylight saving change.
 3. Lifecycle: key rotation (delete the credential, rerun), moving a task to another schedule, and removing a host on both sides.
 4. GMP credentials for `gvm-script`: a gvm-tools configuration file readable by the controller user only, never a command-line argument.
-5. Alive test: the lab used "Consider Alive" behind Docker Desktop's NAT. ICMP may work, and would report a host that is off as dead instead of returning an empty report.
+5. Alive test: settled by D8.
 6. Distributions: run the role in CI containers on Debian 12 and 13, Ubuntu 24.04 and Rocky Linux 9.
 
 ## Upstream
