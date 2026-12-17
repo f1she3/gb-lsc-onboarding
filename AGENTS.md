@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before any change: its rules bind every change, and hooks and CI enforce them. Decisions and status: [docs/design.md](docs/design.md). Security model: [docs/threat-model.md](docs/threat-model.md).
 
