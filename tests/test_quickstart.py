@@ -1,5 +1,6 @@
 """Exercise the README preview with real Ansible and gvm-script against a local fake gvmd."""
 
+import configparser
 import json
 import os
 import shutil
@@ -42,10 +43,14 @@ def test_quickstart(tmp_path, scenario):
     with listening(gvmd) as socket:
         config = tmp_path / "gvm-tools.conf.local"
         config.touch(mode=0o600)
-        config.write_text(
-            f"[gmp]\nusername = {USER}\npassword = {PASSWORD}\n"
-            f"[unixsocket]\nsocketpath = {socket}\n"
-        )
+        template = configparser.ConfigParser()
+        template.read(ROOT / "examples/gvm-tools.conf.example")
+        assert template["gmp"]["username"] == template["gmp"]["password"] == ""
+        assert template["unixsocket"]["socketpath"] == "/run/gvmd/gvmd.sock"
+        template["gmp"].update(username=USER, password=PASSWORD)
+        template["unixsocket"]["socketpath"] = str(socket)
+        with config.open("w") as stream:
+            template.write(stream)
         if scenario == "bad_mode":
             config.chmod(0o644)
         extra = {"ansible_connection": "local", "ansible_become_exe": str(sudo)}

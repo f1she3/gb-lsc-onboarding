@@ -1,6 +1,8 @@
 # Design
 
-Decisions are numbered and kept. A change of mind adds an entry that supersedes an older one.
+For setup, use the [quick start](../README.md#quick-start). For settings, reruns and recovery, see the [operator guide](operations.md).
+
+This log preserves earlier decisions. Start with **D9–D11** for the current controller, account and scheduling checks. New decisions supersede older ones without rewriting them.
 
 ## Problem
 
@@ -59,19 +61,6 @@ The operator's passwords go through Ansible's prompts (`-k`, `-K`) and stay in m
 
 `tests/test_onboard_script.py` checks this against a fake gvmd, through python-gvm's parser, and runs the playbook's command line under the real gvm-script.
 
-## Open questions
-
-1. Key type and size: gvmd generated an RSA key in the lab. Check whether it can generate Ed25519 or ECDSA keys, and document what it does.
-2. Schedules: DTSTART is written in UTC next to the time zone, as the web interface does. Check what gvmd does across a daylight saving change.
-3. Lifecycle: key rotation (delete the credential, rerun), moving a task to another schedule, and removing a host on both sides.
-4. GMP credentials for `gvm-script`: a gvm-tools configuration file readable by the controller user only, never a command-line argument.
-5. Alive test: settled by D8.
-6. Distributions: run the role in CI containers on Debian 12 and 13, Ubuntu 24.04 and Rocky Linux 9.
-
-## Upstream
-
-The script is the part to propose to `greenbone/gvm-tools` (`scripts/`), after asking the maintainers on the Greenbone community forum. The role stays here: Greenbone does not ship Ansible content.
-
 ## D9 - Guard the controller invocation (supersedes the free-form argv in D8)
 
 An Ansible action plugin runs locally as the controller user. It validates the config file and accepts only the documented gvm-script command shape and script options. It keeps raw subprocess diagnostics and command arguments out of Ansible results. A custom executable or a second login, port, password or mode could override the settings that both sides depend on. The Compose option runs the same script in the official service with separate stdout and stderr. This closes open question 4 for the playbook.
@@ -83,3 +72,15 @@ The role requires an unused local name or a root-owned record matching the name,
 ## D11 - Prepare the credential before creating a scheduled task (extends D5 and D7)
 
 The playbook checks the host before contacting gvmd. Check mode requests the full preview. Apply first requests only the credential, then configures the host. A second call requires the digest of the installed public key and repeats conflict checks before completing the objects. Missing or changed credentials abort this call. This is a consistency check across two calls. It does not authenticate the scanner. Standard one-call usage is preserved. No existing task is disabled or moved. Schedule differences are reported, including a different timezone on a same-name schedule. Differences in scanner, port list or scan configuration produce a note. Object conflicts call for manual review before any deletion. The standalone script also refuses the literal administrator login.
+
+## Open questions
+
+1. **Key type and size.** Which keys can gvmd generate, and which host policies accept them?
+2. **Daylight saving time.** Does a daily schedule keep its local start time across a clock change?
+3. **Lifecycle.** How should explicit key rotation, rescheduling and removal work? See [manual removal](operations.md#recovery-and-removal) for now.
+
+D9 covers credential configuration (question 4). D8 sets the alive test (question 5). The [Linux test matrix](../.github/workflows/ci.yml) covers Debian 12 and 13, Ubuntu 24.04 and Rocky Linux 9 (question 6).
+
+## Upstream
+
+The [proposal](upstream.md) covers the standalone script, its tests and usage instructions. The Ansible role and playbook stay here.

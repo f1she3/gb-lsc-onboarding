@@ -1,0 +1,9 @@
+# Edit only your private copy, gvm-tools.conf.local (mode 0600).
+# Use the dedicated Greenbone User account. Write a literal % as %%.
+[gmp]
+username =
+password =
+
+# Keep this path for Greenbone Community Containers.
+[unixsocket]
+socketpath = /run/gvmd/gvmd.sock
