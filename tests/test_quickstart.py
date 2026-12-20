@@ -7,13 +7,26 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from fake_gvmd import PASSWORD, USER, FakeGvmd, listening
 from test_playbook import FAKE_ID, FAKE_SUDO
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_preview_new_host(tmp_path):
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "preview",
+        "apply",
+        "host_failure",
+        "preflight_failure",
+        "bad_options",
+        "bad_mode",
+        "override_key",
+    ],
+)
+def test_quickstart(tmp_path, scenario):
     inventory = tmp_path / "inventory.ini"
     inventory.write_text((ROOT / "examples/inventory.example.ini").read_text())
     # The access check lets only root go on (docs/design.md, D7): a stand-in for sudo gives it.
@@ -33,10 +46,27 @@ def test_preview_new_host(tmp_path):
             f"[gmp]\nusername = {USER}\npassword = {PASSWORD}\n"
             f"[unixsocket]\nsocketpath = {socket}\n"
         )
+        if scenario == "bad_mode":
+            config.chmod(0o644)
+        extra = {"ansible_connection": "local", "ansible_become_exe": str(sudo)}
+        if scenario == "override_key":
+            extra["scan_account_pubkey"] = "ssh-rsa AAAAfictiveoverride"
+        if scenario == "bad_options":
+            extra["lsc_onboarding_gvm_options"] = ["--gmp-password=never-print-this"]
         # Exercise the relative paths exactly as the README uses them, away from local secrets.
         shutil.copy(ROOT / "ansible.cfg", tmp_path)
         for name in ("scripts", "playbooks", "roles"):
             shutil.copytree(ROOT / name, tmp_path / name)
+        # Run the real controller without ever touching the workstation's SSH setup.
+        tasks = tmp_path / "roles/scan_account/tasks"
+        (tasks / "preflight.yml").write_text(
+            f"- ansible.builtin.assert:\n    that: {scenario != 'preflight_failure'}\n"
+        )
+        (tasks / "main.yml").write_text(
+            "- ansible.builtin.assert:\n    that:\n"
+            "      - scan_account_pubkey.startswith('ssh-rsa ')\n"
+            f"      - {scenario != 'host_failure'}\n"
+        )
         run = subprocess.run(  # noqa: S603 - fixed arguments, fake gvmd and local connection
             [
                 str(bin_dir / "ansible-playbook"),
@@ -45,10 +75,10 @@ def test_preview_new_host(tmp_path):
                 "playbooks/onboard.yml",
                 "--limit",
                 "web-01",
-                "--check",
+                *(["--check"] if scenario == "preview" else []),
                 "--diff",
                 "-e",
-                json.dumps({"ansible_connection": "local", "ansible_become_exe": str(sudo)}),
+                json.dumps(extra),
             ],
             cwd=tmp_path,
             env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "ANSIBLE_NOCOLOR": "1"},
@@ -57,8 +87,24 @@ def test_preview_new_host(tmp_path):
             timeout=60,
             check=False,
         )
-    assert run.returncode == 0, run.stdout + run.stderr
-    assert "changed=0" in run.stdout
-    assert gvmd.created() == []
-    assert "lsc-web-01" in gvmd.command("get_targets").get("filter")
-    assert "lsc-daily-2000" in gvmd.command("get_schedules").get("filter")
+    output = run.stdout + run.stderr
+    assert "never-print-this" not in output and PASSWORD not in output
+    if scenario in ("bad_mode", "bad_options", "preflight_failure", "override_key"):
+        assert run.returncode and not gvmd.commands, output
+        if scenario == "bad_options":
+            assert "reserved GMP option" in output
+        if scenario == "bad_mode":
+            assert "0600" in output
+    elif scenario == "host_failure":
+        assert run.returncode and gvmd.created() == ["credential"], output
+    else:
+        assert run.returncode == 0, output
+        if scenario == "preview":
+            assert "changed=0" in run.stdout
+            assert gvmd.created() == []
+            assert "target lsc-web-01: would create" in output
+            assert "schedule lsc-daily-2000: would create" in output
+        else:
+            assert gvmd.created() == ["credential", "target", "schedule", "task"]
+            assert gvmd.command("create_target").findtext("hosts") == "192.0.2.10"
+            assert "task lsc-web-01 authenticated: created" in output

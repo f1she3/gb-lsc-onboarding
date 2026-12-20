@@ -6,15 +6,16 @@
 Run it with gvm-script, as a dedicated gvmd user with the User role, never admin:
 
     gvm-script --config <gvm-tools.conf> socket onboard-ssh-host.gmp.py <name> <host>
-        [--dry-run] [--prefix lsc] [--login gvmscan] [--ssh-port 22]
+        [--dry-run | --credential-only | --require-key-sha256 HEX]
+        [--prefix lsc] [--login gvmscan] [--ssh-port 22]
         [--daily-at 20:00] [--timezone UTC] [--observer USER]...
         [--scan-config "Full and fast"] [--port-list "All IANA assigned TCP"]
         [--scanner "OpenVAS Default"] [--alive-test "Consider Alive"]
 
 Options go after <name> and <host>: gvm-script parses the command line first, and takes the
-value of an option placed before them for the name (docs/design.md, D8).
+value of an option placed before them for the name.
 
-Contract, relied on by playbooks/onboard.yml:
+Contract:
 
 - It creates a credential (username + SSH key, without a private key, so gvmd generates the
   pair), a target for the one host, a daily schedule shared by every host scanned at that
@@ -25,9 +26,13 @@ Contract, relied on by playbooks/onboard.yml:
 - stdout carries the public key and nothing else; stderr carries one line per object,
   "<kind> <object name>: created | exists | would create", and messages for the operator.
 - --dry-run only looks up. It prints the public key if the credential already exists.
+- --credential-only checks conflicts and prepares only the credential. Install the key,
+  then pass its SHA-256 hex digest (one normalized line without a newline) with
+  --require-key-sha256 to finish. A changed or missing credential stops the run.
 - No private key is ever read, sent or printed.
 """
 
+import hashlib
 import re
 import sys
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
@@ -51,7 +56,9 @@ class OnboardError(Exception):
 def _name(value: str) -> str:
     """An inventory name, used as it is in object names: full domain names are fine."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}", value):
-        raise ArgumentTypeError(f"{value!r}: letters, digits, dots, dashes and underscores only")
+        raise ArgumentTypeError(
+            f"{value!r}: letters, digits, dots, dashes and underscores only"
+        )
     return value
 
 
@@ -68,7 +75,9 @@ def _single_host(value: str) -> str:
     else:
         if getattr(address, "scope_id", None) is None:
             return str(address)
-    raise ArgumentTypeError(f"{value!r}: one IP address or host name, not a range or a network")
+    raise ArgumentTypeError(
+        f"{value!r}: one IP address or host name, not a range or a network"
+    )
 
 
 def _port(value: str) -> int:
@@ -104,13 +113,38 @@ def parse_arguments(arguments: list[str]) -> Namespace:
     add = parser.add_argument
     add("name", type=_name, help="the host's name in the inventory")
     add("host", type=_single_host, help="the one IP address or host name to scan")
-    add("--dry-run", action="store_true", help="look up only, create nothing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dry-run", action="store_true", help="look up only, create nothing"
+    )
+    mode.add_argument(
+        "--credential-only", action="store_true", help="prepare only the credential"
+    )
+    mode.add_argument(
+        "--require-key-sha256", metavar="HEX", help="require the installed public key"
+    )
     add("--prefix", type=_name, default="lsc", help="first part of every object name")
     add("--login", type=_name, default="gvmscan", help="the scan account on the host")
     add("--ssh-port", type=_port, default=22, help="the port of the host's sshd")
-    add("--daily-at", type=_clock, default=time(20, 0), help="time of the daily scan, HH:MM")
-    add("--timezone", type=_zone, default="UTC", help="time zone of --daily-at, Area/City")
-    add("--observer", action="append", default=[], metavar="USER", help="can read the task")
+    add(
+        "--daily-at",
+        type=_clock,
+        default=time(20, 0),
+        help="time of the daily scan, HH:MM",
+    )
+    add(
+        "--timezone",
+        type=_zone,
+        default="UTC",
+        help="time zone of --daily-at, Area/City",
+    )
+    add(
+        "--observer",
+        action="append",
+        default=[],
+        metavar="USER",
+        help="can read the task",
+    )
     add("--scan-config", default="Full and fast")
     add("--port-list", default="All IANA assigned TCP")
     add("--scanner", default="OpenVAS Default")
@@ -124,7 +158,9 @@ def parse_arguments(arguments: list[str]) -> Namespace:
 
 def daily_icalendar(uid: str, at: time, zone: str, day: date) -> str:
     """A daily recurrence, shaped like the web interface's: DTSTART in UTC, the zone apart."""
-    start = f"{datetime.combine(day, at, ZoneInfo(zone)).astimezone(UTC):%Y%m%dT%H%M%SZ}"
+    start = (
+        f"{datetime.combine(day, at, ZoneInfo(zone)).astimezone(UTC):%Y%m%dT%H%M%SZ}"
+    )
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -144,13 +180,19 @@ def _find(listing: Callable[..., Element], kind: str, name: str) -> Element | No
     """The object of that exact name, with the get_* command given."""
     # rows=-1: without it, gvmd returns one page, and the object could be on another.
     answer = listing(filter_string=f'name="{name}" rows=-1')
-    found = [element for element in answer.findall(kind) if element.findtext("name") == name]
+    found = [
+        element for element in answer.findall(kind) if element.findtext("name") == name
+    ]
     if len(found) > 1:
-        raise OnboardError(f"{len(found)} {kind} objects are named {name!r}: keep one, then rerun")
+        raise OnboardError(
+            f"{len(found)} {kind} objects are named {name!r}: keep one, then rerun"
+        )
     return found[0] if found else None
 
 
-def _feed_object(listing: Callable[..., Element], kind: str, name: str, option: str) -> str:
+def _feed_object(
+    listing: Callable[..., Element], kind: str, name: str, option: str
+) -> str:
     element = _find(listing, kind, name)
     if element is None:
         raise OnboardError(
@@ -172,7 +214,7 @@ def _public_key(gmp: Gmp, credential_id: str, name: str) -> str:
     if not key:
         raise OnboardError(
             f"credential {name} has no public key to read, so gvmd did not generate it: "
-            "delete it, then rerun"
+            "review it or choose another prefix"
         )
     return key
 
@@ -189,33 +231,46 @@ def _check_conflicts(
     if credential is not None and credential.findtext("login") != wanted.login:
         raise OnboardError(
             f"credential {names['credential']} exists with another login than {wanted.login}: "
-            "delete it, then rerun"
+            "review it or choose another prefix"
         )
     if target is not None:
         if (target.findtext("hosts") or "").strip().lower() != wanted.host:
             raise OnboardError(
                 f"target {names['target']} exists for another host than {wanted.host}: "
-                "delete it, or use another name, then rerun"
+                "verify the target or choose another name"
             )
         credential_id = credential.get("id") if credential is not None else None
-        if credential_id is None or _linked_id(target, "ssh_credential") != credential_id:
+        if (
+            credential_id is None
+            or _linked_id(target, "ssh_credential") != credential_id
+        ):
             # The host would get a key the scanner does not use.
             raise OnboardError(
                 f"target {names['target']} exists with another SSH credential than "
-                f"{names['credential']}: delete it, then rerun"
+                f"{names['credential']}: review it or choose another prefix"
             )
         port = target.findtext("ssh_credential/port")
         if port and port != str(wanted.ssh_port):
             raise OnboardError(
                 f"target {names['target']} logs in on port {port}, not {wanted.ssh_port}: "
-                f"pass --ssh-port {port}, or delete it, then rerun"
+                f"pass --ssh-port {port}, or review it or choose another prefix"
             )
     if task is not None:
         target_id = target.get("id") if target is not None else None
         if target_id is None or _linked_id(task, "target") != target_id:
             raise OnboardError(
                 f"task {names['task']} exists on another target than {names['target']}: "
-                "delete it, then rerun"
+                "review it or choose another prefix"
+            )
+        if (
+            schedule is not None
+            and _linked_id(task, "schedule") == schedule.get("id")
+            and schedule.findtext("timezone") != wanted.timezone
+        ):
+            print(
+                f"note: schedule {names['schedule']} stays in time zone "
+                f"{schedule.findtext('timezone')}, requested {wanted.timezone}",
+                file=sys.stderr,
             )
     elif schedule is not None and schedule.findtext("timezone") != wanted.timezone:
         raise OnboardError(
@@ -234,7 +289,9 @@ def onboard(gmp: Gmp, wanted: Namespace) -> str | None:
         "task": f"{wanted.prefix}-{wanted.name} authenticated",
     }
 
-    def ensure(kind: str, existing: Element | None, create: Callable[[], Element]) -> str | None:
+    def ensure(
+        kind: str, existing: Element | None, create: Callable[[], Element]
+    ) -> str | None:
         if existing is not None:
             object_id, action = existing.get("id"), "exists"
         elif wanted.dry_run:
@@ -244,8 +301,12 @@ def onboard(gmp: Gmp, wanted: Namespace) -> str | None:
         print(f"{kind} {names[kind]}: {action}", file=sys.stderr)
         return object_id
 
-    config_id = _feed_object(gmp.get_scan_configs, "config", wanted.scan_config, "--scan-config")
-    port_list_id = _feed_object(gmp.get_port_lists, "port_list", wanted.port_list, "--port-list")
+    config_id = _feed_object(
+        gmp.get_scan_configs, "config", wanted.scan_config, "--scan-config"
+    )
+    port_list_id = _feed_object(
+        gmp.get_port_lists, "port_list", wanted.port_list, "--port-list"
+    )
     scanner_id = _feed_object(gmp.get_scanners, "scanner", wanted.scanner, "--scanner")
 
     # Look everything up and refuse conflicts first: a refused host leaves nothing behind.
@@ -254,11 +315,32 @@ def onboard(gmp: Gmp, wanted: Namespace) -> str | None:
     schedule = _find(gmp.get_schedules, "schedule", names["schedule"])
     task = _find(gmp.get_tasks, "task", names["task"])
     _check_conflicts(wanted, names, credential, target, schedule, task)
+    # The operator may have edited the task in the web interface. Show drift
+    # without changing any existing scan policy.
+    for obj, kind, expected, label in (
+        (target, "port_list", port_list_id, "port list"),
+        (task, "scanner", scanner_id, "scanner"),
+        (task, "config", config_id, "scan config"),
+    ):
+        if obj is not None and _linked_id(obj, kind) != expected:
+            print(
+                f"note: {obj.findtext('name')} keeps its existing {label}, "
+                "which differs from the request",
+                file=sys.stderr,
+            )
     public_key = None
     if credential is not None:
         public_key = _public_key(gmp, credential.get("id"), names["credential"])
 
-    # No key and no password in the command: gvmd generates the key pair (docs/design.md, D1).
+    if wanted.require_key_sha256 is not None and (
+        not public_key
+        or hashlib.sha256(public_key.encode()).hexdigest() != wanted.require_key_sha256
+    ):
+        raise OnboardError(
+            "the prepared credential is missing or its public key changed, rerun"
+        )
+
+    # No key and no password in the command: gvmd generates the key pair.
     credential_id = ensure(
         "credential",
         credential,
@@ -268,6 +350,9 @@ def onboard(gmp: Gmp, wanted: Namespace) -> str | None:
     )
     if public_key is None and credential_id is not None:
         public_key = _public_key(gmp, credential_id, names["credential"])
+
+    if wanted.credential_only:
+        return public_key
 
     target_id = ensure(
         "target",
@@ -300,7 +385,9 @@ def onboard(gmp: Gmp, wanted: Namespace) -> str | None:
             schedule,
             lambda: gmp.create_schedule(
                 names["schedule"],
-                daily_icalendar(names["schedule"], wanted.daily_at, wanted.timezone, today),
+                daily_icalendar(
+                    names["schedule"], wanted.daily_at, wanted.timezone, today
+                ),
                 wanted.timezone,
                 comment=COMMENT,
             ),
@@ -326,6 +413,8 @@ def main(gmp: Gmp, args: Namespace) -> None:
     # gvm-script keeps the options it does not know, all of ours, apart from the other arguments.
     wanted = parse_arguments([*args.script[1:], *args.script_args])
     try:
+        if args.username and args.username.lower() == "admin":
+            raise OnboardError("use a dedicated GMP account with the User role")
         public_key = onboard(gmp, wanted)
     except (OnboardError, GvmError, OSError) as error:
         # Caught here because gvm-script prints tracebacks to stdout, the public key's place.
@@ -342,4 +431,4 @@ def main(gmp: Gmp, args: Namespace) -> None:
 
 
 if __name__ == "__gmp__":
-    main(gmp, args)  # noqa: F821  (gmp and args are injected by gvm-script)
+    main(gmp, args)

@@ -1,5 +1,5 @@
 ---
-# Onboard every host of the inventory for authenticated scans: Greenbone side, then host side.
+# Onboard every host of the inventory for authenticated scans: validate, prepare, install, schedule.
 #   uv run ansible-playbook -i <inventory> playbooks/onboard.yml --check --diff
 # The inventory sets lsc_onboarding_gvm_script (how the controller runs the script, an argv
 # list) and scan_account_source; examples/inventory.example.ini shows both.
@@ -118,27 +118,50 @@
 - name: Onboard hosts for authenticated scans
   hosts: scan_targets
   become: true
-  pre_tasks:
-    - name: Greenbone side, credential, target, schedule, task and public key
-      ansible.builtin.command:
-        chdir: "{{ playbook_dir }}/.."
-        # lsc_onboarding_gvm_options: the script's options for every host. After the host's name
-        # and address, or gvm-script misreads them (docs/design.md, D8).
-        argv: >-
-          {{ lsc_onboarding_gvm_script
-             + [inventory_hostname, ansible_host | default(inventory_hostname)]
-             + ['--login', scan_account_user]
-             + (['--ssh-port', ansible_port | string] if ansible_port is defined else [])
-             + (lsc_onboarding_gvm_options | default([]))
-             + (['--dry-run'] if ansible_check_mode else []) }}
-      delegate_to: localhost
-      become: false
-      check_mode: false
-      throttle: 1 # hosts share the schedule: create it once
-      register: lsc_onboarding_greenbone
-      changed_when: "': created' in lsc_onboarding_greenbone.stderr"
-  roles:
-    - role: scan_account
+  tasks:
+    - name: Reserve the public key for the credential prepared by this play
+      ansible.builtin.assert:
+        that: scan_account_pubkey | default('') == ''
+        fail_msg: "Remove scan_account_pubkey from inventory and extra variables."
+        quiet: true
+
+    - name: Verify the host before contacting Greenbone
+      ansible.builtin.import_role:
+        name: scan_account
+        tasks_from: preflight
+
+    - name: Preview Greenbone objects or prepare the credential
+      lsc_greenbone:
+        name: "{{ inventory_hostname }}"
+        host: "{{ ansible_host | default(inventory_hostname) }}"
+        login: "{{ scan_account_user }}"
+        port: "{{ ansible_port | default(22) }}"
+      register: lsc_onboarding_prepared
+      throttle: 1
+
+    - name: Show proposed objects and existing settings
+      ansible.builtin.debug:
+        msg: "{{ lsc_onboarding_prepared.summary }}"
+
+    - name: Install the prepared public key on the host
+      ansible.builtin.include_role:
+        name: scan_account
       vars:
-        scan_account_pubkey: "{{ lsc_onboarding_greenbone.stdout | trim }}"
-      when: lsc_onboarding_greenbone.stdout | trim | length > 0
+        scan_account_pubkey: "{{ lsc_onboarding_prepared.public_key }}"
+      when: lsc_onboarding_prepared.public_key | length > 0
+
+    - name: Finish Greenbone setup after the host is ready
+      lsc_greenbone:
+        name: "{{ inventory_hostname }}"
+        host: "{{ ansible_host | default(inventory_hostname) }}"
+        login: "{{ scan_account_user }}"
+        port: "{{ ansible_port | default(22) }}"
+        installed: "{{ lsc_onboarding_prepared.public_key }}"
+      throttle: 1
+      register: lsc_onboarding_completed
+      when: not ansible_check_mode
+
+    - name: Show the resulting objects and any schedule differences
+      ansible.builtin.debug:
+        msg: "{{ lsc_onboarding_completed.summary }}"
+      when: not ansible_check_mode

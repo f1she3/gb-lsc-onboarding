@@ -1,0 +1,11 @@
+# Managed by the scan_account role (gb-lsc-onboarding).
+Match User {{ scan_account_user }}
+    AuthorizedKeysFile {{ scan_account_keys_dir }}/%u
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    AllowTcpForwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no
+    X11Forwarding no
+    PermitTunnel no

@@ -1,0 +1,9 @@
+---
+- name: Exercise the role inside the disposable Linux test image
+  hosts: localhost
+  vars:
+    scan_account_source: "198.51.100.5,198.51.100.6"
+    scan_account_pubkey: "ssh-rsa AAAAfictivepublickey"
+    scan_account_sshd_service: ""
+  roles:
+    - role: scan_account

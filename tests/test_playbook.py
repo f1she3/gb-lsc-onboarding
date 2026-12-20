@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -85,20 +86,43 @@ def _run_playbook(tmp_path: Path, check: bool) -> tuple[set[str], dict[str, str]
         }
         for name, (variables, _) in HOSTS.items()
     }
+    # Isolate access checks. The host preflight records which hosts arrive and
+    # deliberately fails before any Greenbone request or real account operation.
+    shutil.copytree(ROOT / "playbooks", tmp_path / "playbooks")
+    shutil.copytree(ROOT / "roles", tmp_path / "roles")
+    shutil.copy(ROOT / "ansible.cfg", tmp_path)
+    (tmp_path / "roles/scan_account/tasks/preflight.yml").write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "name": "Record hosts reaching preflight",
+                    "ansible.builtin.command": {
+                        "argv": [
+                            "sh",
+                            "-c",
+                            f'echo "$1" >> {reached}',
+                            "preflight",
+                            "{{ inventory_hostname }}",
+                        ]
+                    },
+                    "check_mode": False,
+                },
+                {"name": "End this host at preflight", "ansible.builtin.meta": "end_host"},
+            ]
+        )
+    )
     group_vars = {
         "ansible_connection": "local",
         "ansible_python_interpreter": sys.executable,
         "ansible_become_exe": str(sudo),
         "scan_account_source": "192.0.2.50",
-        # Records which hosts reach the Greenbone side, and prints no key: the role is skipped.
-        "lsc_onboarding_gvm_script": ["sh", "-c", f'echo "$1" >> {reached}', "greenbone-side"],
     }
     inventory = tmp_path / "inventory.yml"
     inventory.write_text(yaml.safe_dump({"scan_targets": {"hosts": hosts, "vars": group_vars}}))
     env = {
         **os.environ,
         "PATH": f"{fake_user}:{os.environ['PATH']}",
-        "ANSIBLE_CONFIG": str(ROOT / "ansible.cfg"),
+        "ANSIBLE_CONFIG": str(tmp_path / "ansible.cfg"),
         "ANSIBLE_HOME": str(tmp_path / "ansible-home"),
         "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local-tmp"),
         "ANSIBLE_REMOTE_TMP": str(tmp_path / "remote-tmp"),
@@ -110,7 +134,7 @@ def _run_playbook(tmp_path: Path, check: bool) -> tuple[set[str], dict[str, str]
     command = [str(Path(sys.executable).with_name("ansible-playbook")), "-i", str(inventory)]
     command += ["playbooks/onboard.yml", *(["--check"] if check else [])]
     run = subprocess.run(  # noqa: S603  (fixed command, test inventory)
-        command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=300, check=False
+        command, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300, check=False
     )
     explained = {}
     for line in run.stdout.splitlines():

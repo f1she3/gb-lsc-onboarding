@@ -71,3 +71,21 @@ jobs:
           echo "${GITLEAKS_SHA256}  $archive" | sha256sum --check
           tar -xzf "$archive" gitleaks
           ./gitleaks git --redact --no-banner --config .gitleaks.toml
+
+  role:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ["debian:12-slim", "debian:13-slim", "ubuntu:24.04", "rockylinux/rockylinux:9"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build a disposable host with distribution SSH and sudo packages
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: docker build --build-arg "DISTRO=$DISTRO" -f tests/integration/Dockerfile -t role-test .
+      - name: Check host policy, refusal paths and idempotence
+        run: docker run --rm --hostname localhost --network none role-test
