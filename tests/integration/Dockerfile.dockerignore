@@ -8,3 +8,4 @@ tests/integration/*
 !tests/integration/role.yml
 **/__pycache__
 !tests/integration/run.sh
+!tests/integration/ssh_sessions.py
