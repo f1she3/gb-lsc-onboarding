@@ -60,6 +60,8 @@ Use your inventory name in place of `web-01`. If sudo prompts for a password, ap
 ./onboard preview web-01
 ```
 
+**See `WARNING - Skipping web-01`?** The scan account already exists and Ansible has no record of creating it. Preview and apply both skip this host and leave its account and Greenbone setup untouched. [Review the account or choose an unused name](docs/operations.md#account-conflicts) before retrying.
+
 Check the host address, SSH port, scan account and allowed scanner IP. On a first run, look for lines like these even if Ansible reports `changed=0`.
 
 ```text

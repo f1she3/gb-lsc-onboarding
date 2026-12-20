@@ -12,6 +12,10 @@ from pathlib import Path
 from ansible.module_utils.basic import AnsibleModule
 
 
+class UnmanagedAccount(ValueError):
+    """An existing account has no ownership record at preflight."""
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -37,7 +41,7 @@ def identity(module, user, keys, dropin, phase):
     try:
         account = pwd.getpwnam(user)
     except KeyError:
-        require(phase == "preflight", "The scan account is missing")
+        require(phase in ("preflight", "pre_install"), "The scan account is missing")
         for path in (marker, key, dropin, home):
             require(not os.path.lexists(path), f"Refusing to adopt existing path {path}")
         try:
@@ -52,8 +56,12 @@ def identity(module, user, keys, dropin, phase):
         "Refusing a privileged or incompatible account",
     )
     if phase != "created":
-        require(os.path.lexists(marker), "Unmanaged account. Choose a fresh scan_account_user")
-        trusted(marker)
+        try:
+            trusted(marker)
+        except FileNotFoundError as error:
+            if phase == "preflight":
+                raise UnmanagedAccount from None
+            raise ValueError("Unmanaged account. Review account ownership.") from error
         require(
             marker.read_text().strip() == f"{user}:{uid}:{gid}", "Scan account identity changed"
         )
@@ -163,15 +171,19 @@ def main():
             "config": dict(required=True),
             "sshd": dict(required=True),
             "rules": dict(required=True),
-            "phase": dict(choices=["preflight", "created", "installed"], required=True),
+            "phase": dict(
+                choices=["preflight", "pre_install", "created", "installed"], required=True
+            ),
         },
         supports_check_mode=True,
     )
     try:
         exists = check(module)
+    except UnmanagedAccount:
+        module.exit_json(changed=False, exists=True, unmanaged=True)
     except (OSError, KeyError, ValueError) as error:
         module.fail_json(msg=str(error))
-    module.exit_json(changed=False, exists=exists)
+    module.exit_json(changed=False, exists=exists, unmanaged=False)
 
 
 if __name__ == "__main__":

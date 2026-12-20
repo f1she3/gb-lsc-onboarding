@@ -75,6 +75,23 @@ guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
 
 
+def test_missing_record_only_allows_a_skip_at_initial_preflight(tmp_path, monkeypatch):
+    account = Mock(pw_uid=1001, pw_gid=1001, pw_dir="/home/gvmscan")
+    monkeypatch.setattr(guard.pwd, "getpwnam", lambda _: account)
+    monkeypatch.setattr(guard.grp, "getgrgid", lambda _: Mock(gr_name="gvmscan"))
+    args = (Mock(), "gvmscan", tmp_path, tmp_path / "gvmscan.conf")
+    with pytest.raises(guard.UnmanagedAccount):
+        guard.identity(*args, "preflight")
+    for phase in ("pre_install", "installed"):
+        with pytest.raises(ValueError, match="Unmanaged account"):
+            guard.identity(*args, phase)
+
+    # A dangling symlink is an unsafe record, even when its target is absent.
+    (tmp_path / ".gvmscan.owner").symlink_to(tmp_path / "missing")
+    with pytest.raises(ValueError, match="Unsafe owner"):
+        guard.identity(*args, "preflight")
+
+
 @pytest.mark.parametrize(
     "source", ["*", "192.0.2.1,", "192.0.2.1/24", "192.0.2.1\n", "example.com"]
 )

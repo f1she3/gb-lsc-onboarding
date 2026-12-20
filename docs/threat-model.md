@@ -16,7 +16,7 @@ The controller runs Ansible, the Greenbone manager (`gvmd`) holds the scan crede
 
 - **Keys.** The manager generates the key pair and retains the private key. The controller installs only the public key in a root-owned file. The SSH policy excludes user-controlled key files, external key commands and trusted user certificate authorities.
 - **Source addresses.** The key's `from=` restriction limits where it can be used. The role checks the effective SSH settings for each configured IP. An attacker on the scanner itself may still use the permitted address.
-- **Account ownership.** A root-owned record binds the name to the user and group IDs. The role refuses unmanaged accounts, supplementary groups, sudo grants and inconclusive sudo checks. Remove stale records when retiring accounts because numeric IDs can be reused.
+- **Account ownership.** A root-owned record binds the name to the user and group IDs. At initial preflight the playbook [warns and skips an unmanaged account](operations.md#account-conflicts) without adopting it. A missing record during installation, an invalid record, supplementary groups, sudo grants and inconclusive sudo checks remain errors. Remove stale records when retiring accounts because numeric IDs can be reused.
 - **Login restrictions.** The account has no usable password. SSH requires a public key and disables forwarding, tunnels and X11. The account can still run commands and may be affected by local privilege escalation flaws.
 
 ## Exceptions and risks
@@ -31,4 +31,4 @@ The controller runs Ansible, the Greenbone manager (`gvmd`) holds the scan crede
 
 A failure after credential preparation can leave a credential or local account behind. Existing tasks can still run. Follow [recovery and removal](operations.md#recovery-and-removal) and keep host protections in place.
 
-Only a [scan report](../README.md#4-confirm-authentication) confirms that the scanner logged in. See [design decisions D9–D12](design.md) for the checks the playbook performs.
+Only a [scan report](../README.md#4-confirm-authentication) confirms that the scanner logged in. See [design decisions D9–D13](design.md) for the checks the playbook performs.

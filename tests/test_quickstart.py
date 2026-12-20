@@ -20,6 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
     [
         "preview",
         "apply",
+        "skip_preview",
+        "skip_apply",
+        "mixed",
         "host_failure",
         "preflight_failure",
         "bad_options",
@@ -30,6 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_quickstart(tmp_path, scenario):
     inventory = tmp_path / "inventory.ini"
     inventory.write_text((ROOT / "examples/inventory.example.ini").read_text())
+    if scenario == "mixed":
+        inventory.write_text(inventory.read_text().replace("# db-01 ", "db-01 "))
     # The access check lets only root go on (docs/design.md, D7): a stand-in for sudo gives it.
     fake_root = tmp_path / "fake-root"
     fake_root.mkdir()
@@ -64,28 +69,31 @@ def test_quickstart(tmp_path, scenario):
             shutil.copytree(ROOT / name, tmp_path / name)
         # Run the real controller without ever touching the workstation's SSH setup.
         tasks = tmp_path / "roles/scan_account/tasks"
-        (tasks / "preflight.yml").write_text(
+        unmanaged_host = "web-01" if scenario.startswith("skip_") else "db-01"
+        (tasks / "check.yml").write_text(
             f"- ansible.builtin.assert:\n    that: {scenario != 'preflight_failure'}\n"
+            "- ansible.builtin.set_fact:\n"
+            "    scan_account_check_result:\n"
+            f"      unmanaged: \"{{{{ inventory_hostname == '{unmanaged_host}' }}}}\"\n"
         )
         (tasks / "main.yml").write_text(
             "- ansible.builtin.assert:\n    that:\n"
             "      - scan_account_pubkey.startswith('ssh-rsa ')\n"
             f"      - {scenario != 'host_failure'}\n"
         )
-        if scenario in ("preview", "apply"):
+        if scenario in ("preview", "apply", "skip_preview", "skip_apply"):
             # The wrapper deliberately has no arbitrary extra-vars escape hatch.
             # Keep the test connection local via the temporary inventory instead.
             with inventory.open("a") as stream:
                 stream.write(f"ansible_connection=local\nansible_become_exe={sudo}\n")
-            command = [sys.executable, "scripts/onboard.py", scenario, "web-01"]
+            action = scenario.removeprefix("skip_")
+            command = [sys.executable, "scripts/onboard.py", action, "web-01"]
         else:
             command = [
                 str(bin_dir / "ansible-playbook"),
                 "-i",
                 "inventory.ini",
                 "playbooks/onboard.yml",
-                "--limit",
-                "web-01",
                 "--diff",
                 "-e",
                 json.dumps(extra),
@@ -101,7 +109,13 @@ def test_quickstart(tmp_path, scenario):
         )
     output = run.stdout + run.stderr
     assert "never-print-this" not in output and PASSWORD not in output
-    if scenario in ("bad_mode", "bad_options", "preflight_failure", "override_key"):
+    if scenario.startswith("skip_"):
+        assert run.returncode == 0 and not gvmd.commands, output
+        assert "WARNING - Skipping web-01" in output
+        assert "'gvmscan' already exists without an ownership record" in output
+        assert "scan_account_user" in output and "changed=0" in output
+        assert "Install the prepared public key" not in output
+    elif scenario in ("bad_mode", "bad_options", "preflight_failure", "override_key"):
         assert run.returncode and not gvmd.commands, output
         if scenario == "bad_options":
             assert "reserved GMP option" in output
@@ -111,6 +125,10 @@ def test_quickstart(tmp_path, scenario):
         assert run.returncode and gvmd.created() == ["credential"], output
     else:
         assert run.returncode == 0, output
+        if scenario == "mixed":
+            assert "WARNING - Skipping db-01" in output
+            assert "WARNING - Skipping web-01" not in output
+            assert "lsc-db-01" not in output
         for expected in ("192.0.2.10", "gvmscan", "198.51.100.5"):
             assert expected in output
         if scenario == "preview":

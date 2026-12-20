@@ -129,6 +129,19 @@
         name: scan_account
         tasks_from: preflight
 
+    - name: Explain why onboarding skipped this host
+      ansible.builtin.debug:
+        msg: >-
+          WARNING - Skipping {{ inventory_hostname }} because '{{ scan_account_user }}'
+          already exists without an ownership record. No changes were made to this host
+          or Greenbone for this entry. Review the account or set scan_account_user
+          to an unused name in inventory.ini and preview again.
+      when: scan_account_check_result.unmanaged
+
+    - name: Skip this host before contacting Greenbone
+      ansible.builtin.meta: end_host
+      when: scan_account_check_result.unmanaged
+
     - name: Preview Greenbone objects or prepare the credential
       lsc_greenbone:
         name: "{{ inventory_hostname }}"

@@ -98,7 +98,17 @@ Use the name at the start of the inventory line. For `web-01 ansible_host=192.0.
 
 ### Account conflicts
 
-The role refuses to adopt an existing account, group, home, key file or SSH drop-in. That includes accounts from earlier versions without the root-owned identity record. Have the administrator check the conflict. Choose an unused `scan_account_user` for a new account. If an existing Greenbone credential uses a different login, choose a distinct prefix or inventory name for a separate setup.
+If the scan account exists without the role's ownership record, preview and apply print `WARNING - Skipping` with the host and account names. This can happen after an interrupted installation or with accounts from earlier versions. Ansible skips that host before contacting Greenbone and continues with the other hosts. A skip alone returns exit code zero, even for a single host. **The skipped host was not onboarded by this run.**
+
+Review the account with its administrator. To use a separate account, add an unused name to that host's line in `inventory.ini` and preview again.
+
+```ini
+web-01 ansible_host=192.0.2.10 ansible_user=ops scan_account_user=gvmscan_ce
+```
+
+If an existing Greenbone credential uses a different login, choose a distinct prefix or inventory name for a separate setup. Existing tasks keep running.
+
+Accounts with matching records go through the usual checks on every rerun. An unsafe or mismatched record, incompatible identity, conflicting group or leftover files still cause an error. If ownership changes between previewing the account and installing the key during apply, installation stops. See [recovery and removal](#recovery-and-removal).
 
 ### SSH authentication failed
 

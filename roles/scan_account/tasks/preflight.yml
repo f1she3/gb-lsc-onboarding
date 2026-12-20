@@ -8,4 +8,6 @@
 - name: Verify account ownership before making changes
   ansible.builtin.import_tasks: check.yml
   vars:
-    scan_account_phase: preflight
+    # Only the initial playbook check runs without a key. Installation always
+    # requires a key and must fail if ownership changed after preparation.
+    scan_account_phase: "{{ 'pre_install' if scan_account_pubkey else 'preflight' }}"
