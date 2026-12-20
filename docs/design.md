@@ -79,6 +79,12 @@ The playbook checks the host before contacting gvmd. Check mode requests the ful
 
 `preview` and `apply` require one host listed directly in `scan_targets`. The wrapper checks the name with Ansible before delegating to the same playbook, so an empty limit or a group name cannot silently change the requested scope. Preview passes `--check --diff`. SSH and sudo prompts stay with Ansible. The playbook remains available for full inventories.
 
+## D13 - Skip unmanaged accounts at initial preflight (supersedes D10 for missing records)
+
+When an otherwise compatible account exists without an ownership record, the initial playbook check returns `unmanaged`. Preview and apply warn the operator and end the play for that host before any Greenbone request. Other hosts continue. A skip alone does not fail the run or establish that the host is onboarded.
+
+Only the initial check runs without a public key. The standalone role and the installation step require a key and repeat the check in the stricter `pre_install` phase. A missing record for an existing account at that point is a failure, so the playbook cannot finish scheduling after a skipped installation. Unsafe records, identity mismatches and other validation errors remain failures. Managed accounts retain normal rerun behavior.
+
 ## Open questions
 
 1. **Key type and size.** Which keys can gvmd generate, and which host policies accept them?

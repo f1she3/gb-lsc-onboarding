@@ -12,5 +12,5 @@
 
 ### Compatibility
 
-- Existing accounts without an ownership record require manual review and a fresh account name. Keep the existing identity intact.
+- Preview and apply now warn and skip hosts with an existing unmanaged scan account. Review the account or choose an unused name before retrying.
 - The playbook accepts the documented gvm-script command shape and reserves login, port and mode options. It requires a controller-owned configuration file with mode `0600`.
