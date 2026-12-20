@@ -1,0 +1,7 @@
+extend = "../pyproject.toml"
+# Match gvm-tools/scripts/ruff.toml (Ruff's default width).
+line-length = 88
+builtins = ["gmp", "args"]
+
+[lint.pycodestyle]
+max-line-length = 100

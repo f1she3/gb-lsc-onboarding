@@ -1,0 +1,11 @@
+---
+- name: Reserve the account check phase for the role
+  ansible.builtin.assert:
+    that: scan_account_phase is not defined
+    fail_msg: "Remove scan_account_phase from inventory and extra variables."
+    quiet: true
+
+- name: Verify account ownership before making changes
+  ansible.builtin.import_tasks: check.yml
+  vars:
+    scan_account_phase: preflight

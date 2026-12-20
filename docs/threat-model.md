@@ -27,3 +27,12 @@ The scanner host (gvmd and the scanner), the network between the scanner and the
 
 - `scan_account_allow_any_source: true`: the key works from any address. Only when the scanner's address cannot be known, and the network already restricts SSH to the scanner.
 - An exemption for the scanner's address in an SSH ban tool (fail2ban, sshguard): the default-credential checks of "Full and fast" (families Brute force attacks and Default Accounts) otherwise get the scanner banned in the middle of a scan. The exemption covers only the scanner's address, which already holds every scan key. An existing ban is not lifted by the exemption.
+
+- An empty `scan_account_sshd_service` skips the service reload. Reserve this for isolated role tests where no daemon is running. On a real host, on-disk settings may differ from the policy in memory.
+
+## Controller and account checks
+
+- The inventory, controller, Compose project and executable search path must be trusted. The config must be controller-owned, mode `0600`, and contain a dedicated GMP user's credentials. An account's actual Greenbone permissions must be checked by the operator. Compose grants the disposable service read access to that file and to the public script. Docker administrators are trusted.
+- The role requires a dedicated local identity and a root-owned ownership record for reuse. It rejects unexpected supplementary groups, direct sudo grants and inconclusive sudo checks. Review local authorization systems outside sudo separately. Reused numeric IDs after manual account deletion are a residual risk. Remove stale ownership records during retirement.
+- The role checks each configured scanner IP against OpenSSH's effective policy. The any-source exception uses a representative address and cannot prove policy for all possible clients. Actual network reachability, host key policy and login success still require independent confirmation.
+- Failure after credential preparation can leave an unused credential or local account. A pre-existing scheduled task remains active. See the README for recovery. Never weaken a host policy to make a failed preflight pass.

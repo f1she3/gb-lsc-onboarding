@@ -1,0 +1,10 @@
+*
+!roles/
+!ansible.cfg
+!tests/
+tests/*
+!tests/integration/
+tests/integration/*
+!tests/integration/role.yml
+**/__pycache__
+!tests/integration/run.sh

@@ -1,5 +1,6 @@
 """scripts/onboard-ssh-host.gmp.py against a fake gvmd: what it creates, reuses and refuses."""
 
+import hashlib
 import importlib.util
 import subprocess
 import sys
@@ -8,11 +9,9 @@ from datetime import date, time
 from pathlib import Path
 
 import pytest
-import yaml
 from fake_gvmd import KEY, PASSWORD, USER, Connection, FakeGvmd, listening
 from gvm.protocols.gmp import GMP
 from gvm.transforms import EtreeCheckCommandTransform
-from jinja2.nativetypes import NativeEnvironment
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "onboard-ssh-host.gmp.py"
@@ -268,29 +267,6 @@ def test_bad_options_are_refused(gvmd, options):
 # Under the real gvm-script, with the command line of the playbook
 
 
-def _playbook_argv(gvm_script: list[str], check: bool, **variables: object) -> list[str]:
-    plays = yaml.safe_load((ROOT / "playbooks" / "onboard.yml").read_text())
-    (argv,) = [
-        task["ansible.builtin.command"]["argv"]
-        for play in plays
-        for task in play.get("pre_tasks", [])
-        if task["name"].startswith("Greenbone side")
-    ]
-    defaults = yaml.safe_load((ROOT / "roles/scan_account/defaults/main.yml").read_text())
-    return (
-        NativeEnvironment()
-        .from_string(argv)
-        .render(
-            lsc_onboarding_gvm_script=gvm_script,
-            inventory_hostname=NAME,
-            ansible_host=HOST,
-            ansible_check_mode=check,
-            scan_account_user=defaults["scan_account_user"],
-            **variables,
-        )
-    )
-
-
 def _gvm_script(tmp_path: Path, gvmd: FakeGvmd, config: str, check: bool = False, **variables):
     conf = tmp_path / "gvm-tools.conf"
     conf.write_text(config)
@@ -298,7 +274,17 @@ def _gvm_script(tmp_path: Path, gvmd: FakeGvmd, config: str, check: bool = False
         program = str(Path(sys.executable).with_name("gvm-script"))
         command = [program, "--config", str(conf), "socket", "--socketpath", str(path), str(SCRIPT)]
         return subprocess.run(  # noqa: S603  (fixed command, fake gvmd)
-            _playbook_argv(command, check, **variables),
+            [
+                *command,
+                NAME,
+                HOST,
+                "--login",
+                "gvmscan",
+                "--ssh-port",
+                str(variables.get("ansible_port", 22)),
+                *variables.get("lsc_onboarding_gvm_options", []),
+                *(["--dry-run"] if check else []),
+            ],
             capture_output=True,
             text=True,
             timeout=60,
@@ -331,3 +317,59 @@ def test_gvm_script_without_a_gmp_user_says_where_to_set_it(tmp_path, gvmd):
     run = _gvm_script(tmp_path, gvmd, "")
     assert (run.returncode, run.stdout) == (1, "")
     assert "[gmp] section" in run.stderr
+
+
+def test_prepare_then_finish(gvmd, capsys):
+    digest = hashlib.sha256(KEY.encode()).hexdigest()
+    assert "missing" in _refused(gvmd, capsys, "--require-key-sha256", digest)
+    _run(gvmd, "--credential-only")
+    assert gvmd.created() == ["credential"]
+    assert capsys.readouterr().out == KEY + "\n"
+    assert "changed" in _refused(gvmd, capsys, "--require-key-sha256", "0" * 64)
+    _run(gvmd, "--require-key-sha256", digest)
+    assert gvmd.created() == ["target", "schedule", "task"]
+    _run(gvmd, "--credential-only")
+    assert not gvmd.created()
+
+
+def test_timezone_change_on_existing_task_is_visible(gvmd, capsys):
+    _run(gvmd)
+    capsys.readouterr()
+    _run(gvmd, "--timezone", "Europe/Berlin")
+    assert "stays in time zone UTC, requested Europe/Berlin" in capsys.readouterr().err
+    assert not gvmd.created()
+
+
+def test_policy_differences_are_visible_without_edits(gvmd, capsys):
+    _run(gvmd)
+    capsys.readouterr()
+    gvmd.add("scanner", "alternate")
+    gvmd.add("port_list", "other")
+    _run(gvmd, "--scan-config", "Discovery", "--scanner", "alternate", "--port-list", "other")
+    output = capsys.readouterr()
+    assert not gvmd.created()
+    for setting in ("scan config", "scanner", "port list"):
+        assert f"keeps its existing {setting}" in output.err
+    assert output.out == KEY + "\n"
+
+
+def test_standalone_refuses_admin_before_requests(capsys):
+    args = Namespace(username="admin", script=[str(SCRIPT), NAME, HOST], script_args=[])
+    with pytest.raises(SystemExit) as stopped:
+        script.main(None, args)
+    assert stopped.value.code == 1
+    assert "dedicated GMP account" in capsys.readouterr().err
+
+
+def test_fictive_inventory_shares_schedule_and_reruns_cleanly(gvmd, capsys):
+    # Exercise lookups as the manager fills up. This measures the in-memory
+    # path only, without process startup, network, feed or scan costs.
+    for rerun in (False, True):
+        for number in range(1, 201):
+            _run(gvmd, name=f"host-{number}", host=f"192.0.2.{number}")
+            if rerun:
+                assert not gvmd.created()
+        capsys.readouterr()
+        assert len(gvmd.objects["schedule"]) == 1
+        for kind in ("task", "credential", "target"):
+            assert len(gvmd.objects[kind]) == 200

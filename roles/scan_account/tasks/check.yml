@@ -1,0 +1,13 @@
+---
+- name: Verify the scan account and full sshd configuration
+  scan_account_check:
+    user: "{{ scan_account_user }}"
+    source: "{{ scan_account_source }}"
+    allow_any: "{{ scan_account_allow_any_source }}"
+    keys: "{{ scan_account_keys_dir }}"
+    directory: "{{ scan_account_sshd_dropin_dir }}"
+    config: "{{ scan_account_sshd_config }}"
+    sshd: "{{ scan_account_sshd }}"
+    rules: "{{ lookup('ansible.builtin.template', 'scan_account.conf.j2') }}"
+    phase: "{{ scan_account_phase }}"
+  register: scan_account_check_result

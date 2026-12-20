@@ -71,3 +71,15 @@ The operator's passwords go through Ansible's prompts (`-k`, `-K`) and stay in m
 ## Upstream
 
 The script is the part to propose to `greenbone/gvm-tools` (`scripts/`), after asking the maintainers on the Greenbone community forum. The role stays here: Greenbone does not ship Ansible content.
+
+## D9 - Guard the controller invocation (supersedes the free-form argv in D8)
+
+An Ansible action plugin runs locally as the controller user. It validates the config file and accepts only the documented gvm-script command shape and script options. It keeps raw subprocess diagnostics and command arguments out of Ansible results. A custom executable or a second login, port, password or mode could override the settings that both sides depend on. The Compose option runs the same script in the official service with separate stdout and stderr. This closes open question 4 for the playbook.
+
+## D10 - Refuse account adoption and validate SSH policy before reload (supersedes D4)
+
+The role requires an unused local name or a root-owned record matching the name, UID and primary GID. It refuses root identities, supplementary groups and any sudo policy other than an explicit denial. Unix account names alone cannot prove ownership. It leaves files in user-controlled homes alone. A full sshd check must show only the root-owned key path, no external key command or trusted certificate authority, public-key authentication and disabled forwarding. The role checks each configured address against a temporary configuration in Include order and repeats the checks on the installed configuration before reloading. Failed validation restores the previous drop-in. A missing ownership record requires manual review, even after an interrupted creation.
+
+## D11 - Prepare the credential before creating a scheduled task (extends D5 and D7)
+
+The playbook checks the host before contacting gvmd. Check mode requests the full preview. Apply first requests only the credential, then configures the host. A second call requires the digest of the installed public key and repeats conflict checks before completing the objects. Missing or changed credentials abort this call. This is a consistency check across two calls. It does not authenticate the scanner. Standard one-call usage is preserved. No existing task is disabled or moved. Schedule differences are reported, including a different timezone on a same-name schedule. Differences in scanner, port list or scan configuration produce a note. Object conflicts call for manual review before any deletion. The standalone script also refuses the literal administrator login.

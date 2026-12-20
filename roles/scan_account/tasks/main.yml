@@ -1,43 +1,30 @@
 ---
-- name: Inputs are complete
+- name: Require one public key before making changes
   ansible.builtin.assert:
     that:
-      - scan_account_pubkey is match('^(ssh-|ecdsa-)')
-      - scan_account_source | length > 0 or scan_account_allow_any_source | bool
-    fail_msg: >-
-      scan_account_pubkey must hold the public key gvmd generated for this host, and
-      scan_account_source the addresses the host sees the scanner connect from (or set
-      scan_account_allow_any_source, see docs/threat-model.md).
+      - scan_account_pubkey is match('^(ssh-|ecdsa-)[\w.-]+ [A-Za-z0-9+/]+=*( [^\r\n]*)?\Z')
+    fail_msg: "Expected exactly one SSH public key from gvmd."
     quiet: true
 
-- name: Read sshd's main configuration
-  ansible.builtin.slurp:
-    src: "{{ scan_account_sshd_config }}"
-  register: scan_account_main_config
+# Also run for standalone role users. Recheck ownership after the controller call.
+- name: Check prerequisites before managing the account
+  ansible.builtin.import_tasks: preflight.yml
 
-- name: Sshd reads its drop-in directory
-  ansible.builtin.assert:
-    that: >-
-      scan_account_main_config.content | b64decode
-      is search('(?m)^\s*Include\s+' ~ (scan_account_sshd_dropin_dir | regex_escape) ~ '/\*\.conf')
-    fail_msg: >-
-      {{ scan_account_sshd_config }} does not include {{ scan_account_sshd_dropin_dir }}/*.conf:
-      add the Include line first, nothing was changed on this host.
-    quiet: true
-
-- name: Scan account, no usable password, no sudo, no extra group
+- name: Scan account with no usable password
   ansible.builtin.user:
     name: "{{ scan_account_user }}"
-    # Greenbone's commands use sh syntax: never give this account fish or zsh.
+    home: "/home/{{ scan_account_user }}"
     shell: /bin/bash
-    # "*" matches no password. Not "!" (password_lock): with UsePAM no, sshd treats a "!"
-    # account as locked and refuses even its key logins.
     password: "*"
     create_home: true
   register: scan_account_account
 
-# The key file belongs to root: whoever logs in with the key could otherwise rewrite it,
-# drop from= and add a key of their own (docs/design.md, D4).
+- name: Recheck privileges and Match rules with the new identity
+  ansible.builtin.include_tasks: check.yml
+  vars:
+    scan_account_phase: created
+  when: not scan_account_check_result.exists and not ansible_check_mode
+
 - name: Root-owned directory for scan account keys
   ansible.builtin.file:
     path: "{{ scan_account_keys_dir }}"
@@ -46,68 +33,79 @@
     group: root
     mode: "0755"
 
-- name: The key gvmd generated, the only one the account accepts, in a file only root can change
+- name: Record the local identity for safe reruns
+  ansible.builtin.copy:
+    dest: "{{ scan_account_keys_dir }}/.{{ scan_account_user }}.owner"
+    content: "{{ scan_account_user }}:{{ scan_account_account.uid }}:{{ scan_account_account.group }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not ansible_check_mode
+
+- name: Install and verify the full SSH policy before reload
+  when: not ansible_check_mode
+  block:
+    - name: Record whether the drop-in existed before this run
+      ansible.builtin.stat:
+        path: "{{ scan_account_sshd_dropin_dir }}/{{ scan_account_user }}.conf"
+        get_checksum: false
+        get_mime: false
+      register: scan_account_previous
+
+    - name: Sshd rules for the scan account, key only and no forwarding
+      ansible.builtin.template:
+        src: scan_account.conf.j2
+        dest: "{{ scan_account_sshd_dropin_dir }}/{{ scan_account_user }}.conf"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: "{{ scan_account_sshd }} -t -f %s"
+      register: scan_account_dropin
+
+    - name: Validate the installed configuration for every scanner address
+      ansible.builtin.include_tasks: check.yml
+      vars:
+        scan_account_phase: installed
+
+    - name: Apply the verified sshd configuration
+      ansible.builtin.service:
+        name: "{{ scan_account_sshd_service }}"
+        state: reloaded
+      when: scan_account_dropin.changed and scan_account_sshd_service | length > 0
+  rescue:
+    - name: Restore the previous drop-in
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ scan_account_dropin.backup_file }}"
+        dest: "{{ scan_account_sshd_dropin_dir }}/{{ scan_account_user }}.conf"
+        mode: preserve
+      when: scan_account_dropin.backup_file is defined
+
+    - name: Remove a rejected new drop-in
+      ansible.builtin.file:
+        path: "{{ scan_account_sshd_dropin_dir }}/{{ scan_account_user }}.conf"
+        state: absent
+      when:
+        - scan_account_dropin is changed
+        - not scan_account_previous.stat.exists
+
+    - name: Stop before installing a key or scheduling a task
+      ansible.builtin.fail:
+        msg: "SSHD validation or reload failed. Check the service and its full configuration."
+
+- name: Remove the obsolete drop-in backup after validation
+  ansible.builtin.file:
+    path: "{{ scan_account_dropin.backup_file }}"
+    state: absent
+  when: scan_account_dropin.backup_file is defined
+
+- name: Install the public key in a file only root can change
   ansible.builtin.copy:
     dest: "{{ scan_account_keys_dir }}/{{ scan_account_user }}"
-    content: "{{ scan_account_key_options }}{{ scan_account_pubkey | trim }}\n"
+    content: "{{ scan_account_key_options }}{{ scan_account_pubkey }}\n"
     owner: root
     group: root
     mode: "0644"
   vars:
     scan_account_key_options: "{{ 'from=\"' ~ scan_account_source ~ '\" ' if scan_account_source | length > 0 else '' }}"
-
-- name: Sshd rules for the scan account, key only and no forwarding
-  ansible.builtin.copy:
-    dest: "{{ scan_account_sshd_dropin_dir }}/{{ scan_account_user }}.conf"
-    content: |
-      # Managed by the scan_account role (gb-lsc-onboarding).
-      # The scan account logs in with its key and runs commands, nothing more.
-      Match User {{ scan_account_user }}
-          AuthorizedKeysFile {{ scan_account_keys_dir }}/%u
-          AuthenticationMethods publickey
-          PasswordAuthentication no
-          KbdInteractiveAuthentication no
-          AllowTcpForwarding no
-          AllowAgentForwarding no
-          AllowStreamLocalForwarding no
-          X11Forwarding no
-          PermitTunnel no
-    owner: root
-    group: root
-    mode: "0644"
-    validate: "{{ scan_account_sshd }} -t -f %s"
-  notify: Reload sshd
-
-- name: Apply the sshd rules now
-  ansible.builtin.meta: flush_handlers
-
-- name: No key file the scan account can edit
-  ansible.builtin.file:
-    path: "{{ scan_account_account.home }}/.ssh/authorized_keys"
-    state: absent
-  when: scan_account_account.home is defined
-
-- name: Effective sshd settings for the scan account
-  ansible.builtin.command:
-    argv:
-      - "{{ scan_account_sshd }}"
-      - -T
-      - -C
-      - "user={{ scan_account_user }},host=scanner,addr={{ (scan_account_source.split(',') | first) or '192.0.2.1' }}"
-  register: scan_account_effective
-  changed_when: false
-  check_mode: false
-
-- name: Sshd applies the rules to the scan account
-  ansible.builtin.assert:
-    that:
-      - "('authorizedkeysfile ' ~ scan_account_keys_dir ~ '/%u') in scan_account_effective.stdout_lines"
-      - "'authenticationmethods publickey' in scan_account_effective.stdout_lines"
-      - "'passwordauthentication no' in scan_account_effective.stdout_lines"
-      - "'allowtcpforwarding no' in scan_account_effective.stdout_lines"
-      - "'allowagentforwarding no' in scan_account_effective.stdout_lines"
-      - "'x11forwarding no' in scan_account_effective.stdout_lines"
-      - "'permittunnel no' in scan_account_effective.stdout_lines"
-    fail_msg: "sshd does not apply the drop-in to {{ scan_account_user }}: read sshd -T output above"
-    quiet: true
-  when: not ansible_check_mode
