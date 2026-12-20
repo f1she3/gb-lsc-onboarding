@@ -4,9 +4,21 @@
 
 The role targets Debian, Ubuntu and RHEL-family Linux hosts running OpenSSH. Windows, appliances, hypervisors and agent-based scans are outside its scope.
 
+## Manual configuration
+
+`./onboard init` handles local setup for one host. It stops if either file exists. To prepare the files by hand or fill in a missing file, run these commands from the repository root. They preserve existing copies.
+
+```sh
+uv sync --locked
+(umask 077 && cp -n examples/inventory.example.ini inventory.ini)
+(umask 077 && cp -n examples/gvm-tools.conf.example gvm-tools.conf.local)
+```
+
+Replace the example host, login and scanner address in `inventory.ini`. Fill in the `[gmp]` section of `gvm-tools.conf.local` and choose the connection below. Existing files must already have the correct permissions.
+
 ## Connecting to Greenbone
 
-Use the [configuration template](../examples/gvm-tools.conf.example) for either connection. The controller user must own the regular file `gvm-tools.conf.local` with mode `0600`. Use a dedicated Greenbone **User** and verify its role in the web interface. The playbook can check the username but cannot determine its permissions. Write each literal `%` in the password as `%%`.
+Use the [configuration template](../examples/gvm-tools.conf.example) for either connection. The controller user must own the regular file `gvm-tools.conf.local` with mode `0600`. Use a dedicated Greenbone **User** and verify its role in the web interface. The playbook can check the username but cannot determine its permissions. When editing the file by hand, write each literal `%` in the password as `%%`. At the `init` prompt, type the password exactly as usual.
 
 | Where you run Ansible | Connection settings |
 |---|---|
@@ -26,11 +38,19 @@ Your administrative login installs the scanner's public key. Greenbone uses a di
 | SSH password and passwordless sudo | `-k` |
 | Both passwords | `-k -K` |
 
-Ansible prompts once per password for the whole run. If passwords differ across hosts, use `--limit` to run one host at a time. The project requires ansible-core 2.19 or later, installed by `uv sync --locked`.
+Ansible prompts once per password for the whole run. If passwords differ across hosts, run `./onboard` separately for each name or pass `--limit` to `ansible-playbook`. The project requires ansible-core 2.19 or later, installed by `uv sync --locked`.
 
 ## Inventory options
 
-Edit [the example](../examples/inventory.example.ini) in your local `inventory.ini` copy. Keep the inventory name stable because Greenbone uses it to find existing objects.
+Edit the `inventory.ini` created by `./onboard init` or copied from [the example](../examples/inventory.example.ini). Keep the inventory name stable because Greenbone uses it to find existing objects.
+
+To change the first scan time, edit this line under `[scan_targets:vars]` **before the first apply**. Use a 24-hour time and an IANA time zone.
+
+```ini
+lsc_onboarding_gvm_options=["--daily-at", "20:00", "--timezone", "Europe/Berlin"]
+```
+
+For an existing task, change its schedule in the Greenbone web interface. Rerunning the playbook preserves its current schedule.
 
 | Setting | Meaning |
 |---|---|
@@ -38,7 +58,11 @@ Edit [the example](../examples/inventory.example.ini) in your local `inventory.i
 | `scan_account_source` | One scanner IP or a comma-separated list of individual addresses without spaces. Check the host's SSH logs for the address after NAT or VPN routing. |
 | `scan_account_user` | Dedicated scan account. Defaults to `gvmscan`. |
 | `lsc_onboarding_gvm_options` | Accepts `--daily-at`, `--timezone`, `--prefix`, `--observer`, `--scan-config`, `--port-list`, `--scanner` and `--alive-test`. |
-| `lsc_onboarding_gvm_script` | Keep the example structure. Only the config path and connection type may vary. Compose requires `socket`. Direct connections also support `tls` and `ssh`. |
+| `lsc_onboarding_gvm_script` | Optional. The controller supplies the standard command shown below. Only the config path and connection type may vary. Compose requires `socket`. Direct connections also support `tls` and `ssh`. |
+
+```ini
+lsc_onboarding_gvm_script=["gvm-script", "--config", "gvm-tools.conf.local", "socket", "scripts/onboard-ssh-host.gmp.py"]
+```
 
 Put connection details in the config file. The playbook supplies the login, port, public key and execution mode. Passing those again as options stops the run.
 
@@ -46,7 +70,9 @@ Put connection details in the config file. The playbook supplies the login, port
 
 After confirming SSH authentication in the first report, add one line per host under `[scan_targets]`. Hosts with the same prefix and daily time share a schedule. If simultaneous starts would exceed capacity, choose different times for smaller groups before onboarding.
 
-Preview the complete inventory by dropping `--limit web-01`.
+For one host, use `./onboard preview NAME` and `./onboard apply NAME`. The wrapper accepts only one name listed directly in `[scan_targets]`. It rejects patterns and groups.
+
+For multiple hosts, run the playbook directly. Preview the complete inventory first.
 
 ```sh
 uv run ansible-playbook -i inventory.ini playbooks/onboard.yml --check --diff
@@ -65,6 +91,10 @@ The playbook checks access and SSH policy, prepares the credential, configures t
 For `web-01`, the example creates the credential `lsc-web-01-ssh`, target `lsc-web-01`, schedule `lsc-daily-2000` and task `lsc-web-01 authenticated`. Greenbone reuses matching objects. Review conflicts before retrying. Changing the inventory time does not move an existing task. The playbook reports differences in scanner, port list, scan configuration, schedule and time zone.
 
 ## Troubleshooting
+
+### The wrapper cannot find my host
+
+Use the name at the start of the inventory line. For `web-01 ansible_host=192.0.2.10 ansible_user=ops`, run `./onboard preview web-01`. Check that the line is under `[scan_targets]` and that no group has the same name.
 
 ### Account conflicts
 

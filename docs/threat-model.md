@@ -10,7 +10,7 @@ The controller runs Ansible, the Greenbone manager (`gvmd`) holds the scan crede
 | Greenbone account | Creates credentials, targets, schedules and tasks | Assign the **User** role. A username alone cannot prove the account has limited privileges. |
 | Scan account | Runs unprivileged commands and reads locally accessible data | Check the account's identity, group membership, sudo policy and any other local authorization systems. |
 
-The controller user owns the Greenbone config file with mode `0600`. Compose mounts it and the script read-only into a temporary container. Trust the Compose project and Docker administrators with those credentials. Keep the manager's socket and management port off untrusted networks.
+`./onboard init` asks for the Greenbone password with terminal echo disabled and stops if it cannot hide input. It saves the password in plaintext in `gvm-tools.conf.local`. The controller user owns both local files with mode `0600`. Protect local backups as well. Compose mounts it and the script read-only into a temporary container. Trust the Compose project and Docker administrators with those credentials. Keep the manager's socket and management port off untrusted networks.
 
 ## What protects each host
 
@@ -31,4 +31,4 @@ The controller user owns the Greenbone config file with mode `0600`. Compose mou
 
 A failure after credential preparation can leave a credential or local account behind. Existing tasks can still run. Follow [recovery and removal](operations.md#recovery-and-removal) and keep host protections in place.
 
-Only a [scan report](../README.md#4-confirm-authentication) confirms that the scanner logged in. See [design decisions D9–D11](design.md) for the checks the playbook performs.
+Only a [scan report](../README.md#4-confirm-authentication) confirms that the scanner logged in. See [design decisions D9–D12](design.md) for the checks the playbook performs.

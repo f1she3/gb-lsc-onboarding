@@ -11,6 +11,7 @@ from pathlib import Path
 from ansible.plugins.action import ActionBase
 
 SCRIPT = "scripts/onboard-ssh-host.gmp.py"
+DEFAULT_LAUNCH = ["gvm-script", "--config", "gvm-tools.conf.local", "socket", SCRIPT]
 OPTIONS = {
     "--prefix",
     "--daily-at",
@@ -120,7 +121,7 @@ def run_gmp(root, settings, args, check):
     options = settings.get("lsc_onboarding_gvm_options", [])
     argv = command(
         root,
-        settings.get("lsc_onboarding_gvm_script"),
+        settings.get("lsc_onboarding_gvm_script", DEFAULT_LAUNCH),
         options,
         settings.get("lsc_onboarding_compose_file"),
     )

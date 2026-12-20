@@ -2,7 +2,7 @@
 
 For setup, use the [quick start](../README.md#quick-start). For settings, reruns and recovery, see the [operator guide](operations.md).
 
-This log preserves earlier decisions. Start with **D9–D11** for the current controller, account and scheduling checks. New decisions supersede older ones without rewriting them.
+This log preserves earlier decisions. Start with **D9–D12** for the current controller, account and scheduling checks. New decisions supersede older ones without rewriting them.
 
 ## Problem
 
@@ -72,6 +72,12 @@ The role requires an unused local name or a root-owned record matching the name,
 ## D11 - Prepare the credential before creating a scheduled task (extends D5 and D7)
 
 The playbook checks the host before contacting gvmd. Check mode requests the full preview. Apply first requests only the credential, then configures the host. A second call requires the digest of the installed public key and repeats conflict checks before completing the objects. Missing or changed credentials abort this call. This is a consistency check across two calls. It does not authenticate the scanner. Standard one-call usage is preserved. No existing task is disabled or moved. Schedule differences are reported, including a different timezone on a same-name schedule. Differences in scanner, port list or scan configuration produce a note. Object conflicts call for manual review before any deletion. The standalone script also refuses the literal administrator login.
+
+## D12 - Guide one host through the playbook (extends D9 and D11)
+
+`./onboard init` prepares the two local files using exclusive creation. The controller now supplies the default gvm-script command when the inventory omits it. Explicit commands remain subject to D9. The guided setup accepts one scanner address. Operators can edit the inventory for multiple addresses or use existing files directly.
+
+`preview` and `apply` require one host listed directly in `scan_targets`. The wrapper checks the name with Ansible before delegating to the same playbook, so an empty limit or a group name cannot silently change the requested scope. Preview passes `--check --diff`. SSH and sudo prompts stay with Ansible. The playbook remains available for full inventories.
 
 ## Open questions
 

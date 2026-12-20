@@ -72,19 +72,26 @@ def test_quickstart(tmp_path, scenario):
             "      - scan_account_pubkey.startswith('ssh-rsa ')\n"
             f"      - {scenario != 'host_failure'}\n"
         )
-        run = subprocess.run(  # noqa: S603 - fixed arguments, fake gvmd and local connection
-            [
+        if scenario in ("preview", "apply"):
+            # The wrapper deliberately has no arbitrary extra-vars escape hatch.
+            # Keep the test connection local via the temporary inventory instead.
+            with inventory.open("a") as stream:
+                stream.write(f"ansible_connection=local\nansible_become_exe={sudo}\n")
+            command = [sys.executable, "scripts/onboard.py", scenario, "web-01"]
+        else:
+            command = [
                 str(bin_dir / "ansible-playbook"),
                 "-i",
                 "inventory.ini",
                 "playbooks/onboard.yml",
                 "--limit",
                 "web-01",
-                *(["--check"] if scenario == "preview" else []),
                 "--diff",
                 "-e",
                 json.dumps(extra),
-            ],
+            ]
+        run = subprocess.run(  # noqa: S603 - fixed arguments, fake gvmd and local connection
+            command,
             cwd=tmp_path,
             env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "ANSIBLE_NOCOLOR": "1"},
             capture_output=True,
@@ -104,6 +111,8 @@ def test_quickstart(tmp_path, scenario):
         assert run.returncode and gvmd.created() == ["credential"], output
     else:
         assert run.returncode == 0, output
+        for expected in ("192.0.2.10", "gvmscan", "198.51.100.5"):
+            assert expected in output
         if scenario == "preview":
             assert "changed=0" in run.stdout
             assert gvmd.created() == []
@@ -113,3 +122,4 @@ def test_quickstart(tmp_path, scenario):
             assert gvmd.created() == ["credential", "target", "schedule", "task"]
             assert gvmd.command("create_target").findtext("hosts") == "192.0.2.10"
             assert "task lsc-web-01 authenticated: created" in output
+            assert "Hosts > Auth" in output

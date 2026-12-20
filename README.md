@@ -1,61 +1,87 @@
-# gb-lsc-onboarding
+# Authenticated Linux scans with Greenbone Community Edition
 
-Set up daily authenticated Greenbone scans for Linux hosts you manage. Ansible creates a dedicated SSH account on each host and schedules the scan in Greenbone Community Edition. The private key stays in Greenbone's manager (`gvmd`).
+Use `gb-lsc-onboarding` to connect Linux hosts you manage to an existing Greenbone installation. An authenticated scan lets Greenbone log in over SSH to check installed packages against security advisories.
 
-> **Pre-alpha.** Start with one host. The playbook changes its SSH configuration and reloads `sshd` when needed.
+Ansible creates a restricted SSH account on the host. Greenbone creates the matching credential, target, daily schedule and task. The private key stays in the Greenbone manager (`gvmd`).
+
+> **Pre-alpha.** Start with one host. Once you confirm a successful login, you can [use the same playbook for your inventory](docs/operations.md#add-more-hosts).
 
 ## Quick start
 
-You need a running [Greenbone Community Containers](https://greenbone.github.io/docs/latest/22.4/container/workflows.html#using-gvm-tools-for-cli-access) installation with synced feeds, [uv](https://docs.astral.sh/uv/) and SSH access with sudo to a Linux host. Run these commands from the repository root as a non-root user who can access the running Compose project.
+| Command | What it does |
+|---|---|
+| `./onboard init` | Asks for your settings and creates two local files. |
+| `./onboard preview web-01` | Checks access and shows what would change on the host and in Greenbone. |
+| `./onboard apply web-01` | Configures SSH and schedules a daily scan. |
 
-### 1. Create your local files
+### 1. Prepare your accounts
+
+Run these commands from the repository root as a **non-root user** on the machine that runs Ansible. Install [uv](https://docs.astral.sh/uv/) first. The wrapper installs the project's locked dependencies on first use.
+
+You need a running [Greenbone Community Containers](https://greenbone.github.io/docs/latest/22.4/container/workflows.html#using-gvm-tools-for-cli-access) project with synced feeds and access to its Compose file, or [direct access to the manager socket](docs/operations.md#connecting-to-greenbone).
+
+| Account | What to do |
+|---|---|
+| Greenbone user | In **Administration → Users**, create a dedicated account with the **User** role. Never use an administrator account. |
+| Your Linux login | Log in to the host over SSH, verify its fingerprint through a trusted channel and confirm you can use sudo. |
+| Scan account | Leave `gvmscan` available. Ansible creates this unprivileged account during apply. [Already in use?](docs/operations.md#account-conflicts) |
+
+### 2. Create your local configuration
+
+**Already have `inventory.ini` and `gvm-tools.conf.local`?** [Skip to preview](#3-preview-and-apply). If only one exists, [complete the missing file](docs/operations.md#manual-configuration). The setup command never overwrites either file.
 
 ```sh
-uv sync --locked
-cp -n examples/inventory.example.ini inventory.ini
-(umask 077 && cp -n examples/gvm-tools.conf.example gvm-tools.conf.local)
+./onboard init
 ```
 
-Git ignores both copies. The commands leave existing files intact.
+Use your own values in place of these examples. Press Enter to accept a default in brackets.
 
-### 2. Connect Greenbone and one host
+| Prompt | Example | What it means |
+|---|---|---|
+| Inventory name | `web-01` | Stable name for this host. Use it in the next two commands. |
+| Host address | `192.0.2.10` | IP address or DNS name of the Linux host. |
+| SSH login and port | `ops`, then `22` | Your existing Linux login and SSH port. |
+| Scanner IP | `198.51.100.5` | Source IP the host sees when the scanner connects. Check the host's SSH logs if NAT or a VPN changes it. |
+| Compose file | `/path/to/compose.yaml` | Path to the running project's Compose file. For a direct manager socket, type `local` and enter the socket path. |
+| Greenbone credentials | `onboarder`, then its password | The dedicated Greenbone user. Password input is hidden. |
 
-In Greenbone, open **Administration → Users** and create a dedicated account with the **User** role. Never use an administrator account.
+`init` creates two Git-ignored files that only your user can read and write (mode `0600`).
 
-Edit the two local files. Keep `web-01` as the host name for this walkthrough.
-
-| File | What to set |
-|---|---|
-| `gvm-tools.conf.local` | Enter the Greenbone username and password. Keep this file private (mode `0600`). |
-| `inventory.ini` | Replace `ansible_host` and `ansible_user` with the host address and your existing SSH login. |
-| `inventory.ini` | Set `scan_account_source` to **the scanner IP the host sees**. This can differ from the Ansible machine's IP. |
-| `inventory.ini` | Uncomment `lsc_onboarding_compose_file` and enter the full path to your running project's Compose file. [Using a local socket instead?](docs/operations.md#connecting-to-greenbone) |
-
-The example schedules scans at **20:00 Europe/Berlin**. Review [`lsc_onboarding_gvm_options`](docs/operations.md#inventory-options) before applying.
-
-#### Access to your hosts
-
-Verify the host's SSH fingerprint first. Add `-K` if sudo prompts for a password, `-k` for an SSH password, or both. Use the same flags for preview and apply. Keep passwords out of inventory and command lines. [More about SSH access](docs/operations.md#ssh-and-sudo)
+- `inventory.ini` contains the host settings and schedule. Review the default **20:00 Europe/Berlin** and [adjust it before applying](docs/operations.md#inventory-options) if needed.
+- `gvm-tools.conf.local` contains the Greenbone username and password in plaintext. Keep this file private.
 
 ### 3. Preview and apply
 
-The playbook creates a separate, unprivileged account named `gvmscan`. If that name is already in use, [choose a fresh name](docs/operations.md#account-conflicts).
+#### Access to your hosts
+
+Use your inventory name in place of `web-01`. If sudo prompts for a password, append `-K` to **both** commands. Use `-k` for an SSH password or `-k -K` for both. Ansible prompts for them.
 
 ```sh
-uv run ansible-playbook -i inventory.ini playbooks/onboard.yml --limit web-01 --check --diff
+./onboard preview web-01
 ```
 
-Look for `would create` or `exists` beside each Greenbone object. A preview can show `changed=0` even when it lists planned changes. If the host and schedule look right, apply them.
+Check the host address, SSH port, scan account and allowed scanner IP. On a first run, look for lines like these even if Ansible reports `changed=0`.
+
+```text
+target lsc-web-01: would create
+schedule lsc-daily-2000: would create
+```
+
+On reruns, `exists` means Greenbone will reuse that object. Review any conflicts or schedule differences before continuing.
+
+If the settings look right, apply them to this host.
 
 ```sh
-uv run ansible-playbook -i inventory.ini playbooks/onboard.yml --limit web-01
+./onboard apply web-01
 ```
+
+Ansible configures the account, restricts its SSH key to the scanner, and reloads `sshd` if needed. It verifies the public key before creating a new scheduled task.
 
 ### 4. Confirm authentication
 
-Find **lsc-web-01 authenticated** in Greenbone. After the first scheduled scan, open its report and check **Hosts → Auth** for SSH success. A successful playbook run alone can't confirm the scanner logged in.
+In Greenbone, look for the task named `lsc-<inventory name> authenticated`, for example **lsc-web-01 authenticated**. Check its next scheduled run. After the first scan, open the report and confirm SSH success under **Hosts → Auth**. A successful playbook run alone can't confirm the scanner logged in.
 
-[Add more hosts](docs/operations.md#add-more-hosts) · [Troubleshoot a failed scan](docs/operations.md#ssh-authentication-failed) · [Recover or remove a host](docs/operations.md#recovery-and-removal)
+[Add more hosts](docs/operations.md#add-more-hosts) · [Troubleshoot authentication](docs/operations.md#ssh-authentication-failed) · [Recover or remove a host](docs/operations.md#recovery-and-removal)
 
 ## Project reference
 
