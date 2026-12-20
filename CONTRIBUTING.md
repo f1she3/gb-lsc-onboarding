@@ -19,8 +19,13 @@ These rules apply to every change, from anyone.
 uv sync
 uv run pre-commit install
 # change, then:
-uv run pytest -q && uv run ruff check && uv run ansible-lint
+uv run pytest -q
+uv run ruff check && uv run ruff format --check
+uv run ansible-lint
+uv run ansible-playbook -i examples/inventory.example.ini playbooks/onboard.yml --syntax-check
 git commit -m "feat(script): create the credential with a gvmd-generated key"
 ```
 
 Pull requests target `main`, stay small, and say what was tested and on which distributions.
+
+See [the release checks and upstream proposal](docs/upstream.md) for the isolated Linux tests, Compose smoke test and live verification still needed.
