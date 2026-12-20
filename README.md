@@ -18,6 +18,22 @@ One run per inventory, two sides per host:
 
 The example playbook, `playbooks/onboard.yml`, wires both sides together.
 
+## Access to your hosts
+
+Ansible logs in to each host with your own account, which needs sudo. The playbook checks this before anything else: a host it cannot log in to, or become root on, gets a message naming the fix, and nothing is created in Greenbone for it. A host key that changed since your last login stops that host: verify the new fingerprint through a channel you trust before you accept it.
+
+| How you log in to your hosts today | Run |
+|---|---|
+| SSH key, sudo without a password | `uv run ansible-playbook -i inventory.ini playbooks/onboard.yml` |
+| SSH key, sudo asks for a password | the same, with `-K` |
+| A password: switch to a key, once | `ssh-copy-id <user>@<host>` for each host, then as above |
+| A password, kept | the same, with `-k`, and `-K` if sudo asks for a password |
+
+- Ansible asks for these passwords once, before it contacts any host, and uses them for every host of the run. Left empty, the sudo password is the SSH password. For hosts with different passwords, run one host at a time with `--limit <host>`.
+- The tool keeps no password, and `-k` needs no `sshpass` with ansible-core 2.19 or later, the minimum here.
+- However you log in, the scan account accepts its key only: your login installs it, nothing more.
+- The Greenbone side never asks for a password: the GMP account's is in a gvm-tools configuration file only you can read.
+
 ## Security model
 
 In short: the private key exists only in gvmd; the scan account has no password, no sudo and no way to add keys or tunnels; `from=` is required unless explicitly waived. Details, residual risks and the settings that weaken it: [docs/threat-model.md](docs/threat-model.md).
