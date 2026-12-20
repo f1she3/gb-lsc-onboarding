@@ -4,6 +4,7 @@
 
 ### Added
 
+- Guided setup with `./onboard init`, a one-host preview and an explicit apply command.
 - Linux onboarding for authenticated Greenbone checks, with a Compose or local controller, preview and create-only reruns.
 - Account ownership, privilege and effective OpenSSH checks before installing a public key.
 - Credential preparation before host setup and a public key consistency check before task creation.
