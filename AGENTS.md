@@ -7,7 +7,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before any change: its rules bind every 
 - `scripts/onboard-ssh-host.gmp.py`: Greenbone side, a gvm-tools script run with `gvm-script` (`main(gmp, args)`, `__gmp__` entry point). Its docstring is the contract that `playbooks/onboard.yml` relies on: stdout carries the public key only, stderr one status line per object.
 - `roles/scan_account/`: host side, an Ansible role. Every setting lives in `defaults/main.yml`, prefixed `scan_account_`. Never add `vars/` (D3).
 - `playbooks/onboard.yml` wires both sides. `examples/inventory.example.ini` is fictive.
-- `tests/`: offline guards that parse the role and the scripts. No Ansible run, no gvmd.
+- `tests/`: offline. Guards that parse the role and the scripts, and the script run against `tests/fake_gvmd.py`, a stand-in for gvmd.
 
 ## Commands
 

@@ -12,6 +12,7 @@ dependencies = []
 dev = [
     "ansible-core>=2.19",
     "ansible-lint>=24",
+    "gvm-tools>=25",
     "pre-commit>=4",
     "pytest>=8",
     "python-gvm>=26",

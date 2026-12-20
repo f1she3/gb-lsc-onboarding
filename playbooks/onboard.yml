@@ -121,9 +121,15 @@
   pre_tasks:
     - name: Greenbone side, credential, target, schedule, task and public key
       ansible.builtin.command:
+        chdir: "{{ playbook_dir }}/.."
+        # lsc_onboarding_gvm_options: the script's options for every host. After the host's name
+        # and address, or gvm-script misreads them (docs/design.md, D8).
         argv: >-
           {{ lsc_onboarding_gvm_script
              + [inventory_hostname, ansible_host | default(inventory_hostname)]
+             + ['--login', scan_account_user]
+             + (['--ssh-port', ansible_port | string] if ansible_port is defined else [])
+             + (lsc_onboarding_gvm_options | default([]))
              + (['--dry-run'] if ansible_check_mode else []) }}
       delegate_to: localhost
       become: false

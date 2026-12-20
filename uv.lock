@@ -485,6 +485,7 @@ dev = [
     { name = "ansible-core", version = "2.21.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.12.*'" },
     { name = "ansible-core", version = "2.22.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "ansible-lint" },
+    { name = "gvm-tools" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "python-gvm" },
@@ -497,10 +498,23 @@ dev = [
 dev = [
     { name = "ansible-core", specifier = ">=2.19" },
     { name = "ansible-lint", specifier = ">=24" },
+    { name = "gvm-tools", specifier = ">=25" },
     { name = "pre-commit", specifier = ">=4" },
     { name = "pytest", specifier = ">=8" },
     { name = "python-gvm", specifier = ">=26" },
     { name = "ruff", specifier = ">=0.6" },
+]
+
+[[package]]
+name = "gvm-tools"
+version = "26.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-gvm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3d/08/a0050f641d297c63ca34eb67897bf91e96d710a563324a70b5b2dee51eb8/gvm_tools-26.1.2.tar.gz", hash = "sha256:d2968dd9d44c35a6816f891790a8e83969787dcaa3a3a5efb9acb34b332fe333", size = 308358, upload-time = "2026-10-14T10:53:44.951Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/bb/9e97a8950fc2b47761cd391acd17b1f035014a280ea6b81a486a05947867/gvm_tools-26.1.2-py3-none-any.whl", hash = "sha256:e216e530c23d3ed715fb4223c72db8eff51d1a0dbe8677abaade08a9f7ae75e7", size = 29756, upload-time = "2026-10-14T10:53:43.662Z" },
 ]
 
 [[package]]
