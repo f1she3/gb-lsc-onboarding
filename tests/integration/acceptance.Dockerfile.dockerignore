@@ -1,0 +1,12 @@
+*
+!pyproject.toml
+!uv.lock
+!onboard
+!ansible.cfg
+!examples/gvm-tools.conf.example
+!scripts/onboard*.py
+!playbooks/
+!roles/
+!tests/fake_gvmd.py
+!tests/integration/acceptance.py
+**/__pycache__
