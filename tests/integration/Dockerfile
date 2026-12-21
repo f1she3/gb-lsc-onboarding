@@ -11,9 +11,10 @@ RUN if command -v apt-get >/dev/null; then \
 RUN if command -v python3.12 >/dev/null; then python3.12 -m venv /opt/controller; \
     else python3 -m venv /opt/controller; fi && \
     /opt/controller/bin/pip install --no-cache-dir ansible-core==2.19.15
+RUN /opt/controller/bin/pip install --no-cache-dir paramiko==4.0.0
 ENV PATH="/opt/controller/bin:${PATH}"
 WORKDIR /work
 COPY ansible.cfg ./
 COPY roles/ roles/
-COPY tests/integration/role.yml tests/integration/run.sh ./
+COPY tests/integration/role.yml tests/integration/run.sh tests/integration/ssh_sessions.py ./
 CMD ["sh", "run.sh"]

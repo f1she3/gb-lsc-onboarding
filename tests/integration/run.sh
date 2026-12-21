@@ -47,6 +47,7 @@ test "$(getent shadow gvmscan | cut -d: -f2)" = '*'
 test "$(stat -c '%U:%a' /etc/ssh/authorized_keys/.gvmscan.owner)" = root:600
 role > /run/rerun.log || { cat /run/rerun.log; exit 1; }
 grep 'changed=0 ' /run/rerun.log
+python ssh_sessions.py
 cp /etc/ssh/authorized_keys/.gvmscan.owner /run/identity
 echo changed > /etc/ssh/authorized_keys/.gvmscan.owner
 refuse 'identity changed'
