@@ -13,6 +13,21 @@ CONFIG = Path(__file__).resolve().parents[1] / ".pre-commit-config.yaml"
 HOOKS = ("conventional-commit", "english-commit", "no-tool-attribution")
 
 
+def test_gitleaks_runs_independently_on_pull_requests_and_main():
+    workflow = CONFIG.parent / ".github/workflows/ci.yml"
+    ci = yaml.safe_load(workflow.read_text())
+    assert "pull_request" in ci["on"]
+    assert "main" in ci["on"]["push"]["branches"]
+    job = ci["jobs"]["gitleaks"]
+    assert "needs" not in job and "if" not in job
+    checkout, scan = job["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["persist-credentials"] is False
+    assert "./gitleaks git --redact" in scan["run"]
+    assert "if" not in scan
+
+
 def _accepted(message: str) -> bool:
     """Apply each hook as pre-commit's pygrep does: on bytes, line by line unless --multiline."""
     repos = yaml.safe_load(CONFIG.read_text())["repos"]

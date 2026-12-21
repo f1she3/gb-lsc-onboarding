@@ -28,4 +28,6 @@ git commit -m "feat(script): create the credential with a gvmd-generated key"
 
 Pull requests target `main`, stay small, and say what was tested and on which distributions.
 
+Use a Conventional Commit header for the pull request title. GitHub uses that title for the squash commit on `main`. Keep the default title and empty commit body when merging. CI checks the title and every commit. Gitleaks scans the full history in a separate job even if another check fails.
+
 See [the release checks and upstream proposal](docs/upstream.md) for the isolated Linux tests, Compose smoke test and live verification still needed.

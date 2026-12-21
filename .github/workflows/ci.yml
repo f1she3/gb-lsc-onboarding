@@ -1,6 +1,6 @@
 name: ci
 
-on:
+"on":
   push:
     branches: [main]
   pull_request:
@@ -64,6 +64,15 @@ jobs:
             check "$msg" || { echo "::error::the pull request title breaks CONTRIBUTING.md, rules 1, 2 or 4"; status=1; }
           fi
           exit $status
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Gitleaks, full history
         run: |
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
