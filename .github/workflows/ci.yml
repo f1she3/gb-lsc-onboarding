@@ -98,3 +98,8 @@ jobs:
         run: docker build --build-arg "DISTRO=$DISTRO" -f tests/integration/Dockerfile -t role-test .
       - name: Check host policy, refusal paths and idempotence
         run: docker run --rm --hostname localhost --network none role-test
+      - name: Test guided setup and reruns with a simulated manager
+        if: matrix.distro == 'debian:12-slim'
+        run: |
+          docker build --build-arg "UV_VERSION=$UV_VERSION" -f tests/integration/acceptance.Dockerfile -t onboarding-test .
+          docker run --rm --hostname localhost --network none onboarding-test
