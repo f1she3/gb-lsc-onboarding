@@ -476,7 +476,7 @@ wheels = [
 
 [[package]]
 name = "gb-lsc-onboarding"
-version = "0.0.0"
+version = "0.1.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
