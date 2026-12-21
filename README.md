@@ -1,10 +1,16 @@
 # Authenticated Linux scans with Greenbone Community Edition
 
-Use `gb-lsc-onboarding` to connect Linux hosts you manage to an existing Greenbone installation. An authenticated scan lets Greenbone log in over SSH to check installed packages against security advisories.
+[![CI](https://github.com/f1she3/gb-lsc-onboarding/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/f1she3/gb-lsc-onboarding/actions/workflows/ci.yml)
+[![License GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-315780)](LICENSE)
+[![Linux tests on four distributions](https://img.shields.io/badge/Linux-4%20tested%20images-18775C)](#tested-platforms)
 
-Ansible creates a restricted SSH account on the host. Greenbone creates the matching credential, target, daily schedule and task. The private key stays in the Greenbone manager (`gvmd`).
+**Set up a Linux host for daily authenticated scans from one Ansible inventory.** Greenbone can then log in over SSH to check installed packages against security advisories.
 
-> **Pre-alpha.** Start with one host. Once you confirm a successful login, you can [use the same playbook for your inventory](docs/operations.md#add-more-hosts).
+Normally you have to coordinate a Linux account, its SSH key and four Greenbone objects for each host. `gb-lsc-onboarding` handles both sides. The manager keeps the private key. Ansible installs the public key for a restricted account. Reruns reuse matching objects and flag conflicts.
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Tested platforms](#tested-platforms) · [Operator guide](docs/operations.md)
+
+> **Pre-alpha.** Bring an existing Greenbone Community Edition installation. Start with one host. [Live acceptance](docs/acceptance.md#what-remains-for-release) on two independent installations is still pending.
 
 ## Quick start
 
@@ -13,6 +19,10 @@ Ansible creates a restricted SSH account on the host. Greenbone creates the matc
 | `./onboard init` | Asks for your settings and creates two local files. |
 | `./onboard preview web-01` | Checks access and shows what would change on the host and in Greenbone. |
 | `./onboard apply web-01` | Configures SSH and schedules a daily scan. |
+
+![A preview proposes four objects for web-01. The first apply creates the task. A second apply reuses it with zero changes.](docs/demo.svg)
+
+*Selected output from a fictitious example with a simulated manager.* [Reproduce the isolated demo](docs/acceptance.md#what-ci-verifies) without a live Greenbone installation.
 
 ### 1. Prepare your accounts
 
@@ -84,6 +94,38 @@ Ansible configures the account, restricts its SSH key to the scanner, and reload
 In Greenbone, look for the task named `lsc-<inventory name> authenticated`, for example **lsc-web-01 authenticated**. Check its next scheduled run. After the first scan, open the report and confirm SSH success under **Hosts → Auth**. A successful playbook run alone can't confirm the scanner logged in.
 
 [Add more hosts](docs/operations.md#add-more-hosts) · [Troubleshoot authentication](docs/operations.md#ssh-authentication-failed) · [Recover or remove a host](docs/operations.md#recovery-and-removal)
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant H as Linux host
+    participant A as Ansible controller
+    participant M as Greenbone manager
+    participant S as Scanner
+    A->>H: Check access and SSH policy
+    A->>M: Prepare the SSH credential
+    M-->>A: Return the public key
+    A->>H: Install the key and restrict access
+    A->>M: Confirm key and schedule the task
+    M->>S: Start the scheduled task
+    S->>H: Connect over SSH as gvmscan
+```
+
+- **Account ownership.** A root-owned record ties the account to its user and group IDs. An unmanaged account triggers a warning and a skip before the first manager request.
+- **Restricted access.** The scan account has no sudo access or usable password. The installed policy restricts key use to the configured scanner addresses and disables forwarding.
+- **Recovery.** The playbook checks that the manager still returns the installed public key before creating a scheduled task. An interrupted apply can leave a credential or account behind. [Review recovery steps](docs/operations.md#recovery-and-removal) before retrying.
+
+## Tested platforms
+
+| Disposable Linux host | Role and rerun checks | Real SSH sessions | Guided workflow with simulated manager |
+|---|---|---|---|
+| Debian 12 | Pass | Pass | Pass |
+| Debian 13 | Pass | Pass | — |
+| Ubuntu 24.04 | Pass | Pass | — |
+| Rocky Linux 9 | Pass | Pass | — |
+
+The [CI workflow](.github/workflows/ci.yml) tests key login, source restrictions, password refusal, key file permissions and forwarding denial in network-isolated containers. A dash means that job runs only on Debian 12. The [acceptance checklist](docs/acceptance.md) tracks live manager verification separately.
 
 ## Project reference
 
