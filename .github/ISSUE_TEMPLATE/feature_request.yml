@@ -1,0 +1,21 @@
+name: Feature request
+description: Describe an improvement to the operator workflow.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep real infrastructure and account details private. Use the [security policy](https://github.com/f1she3/gb-lsc-onboarding/blob/main/SECURITY.md) for vulnerabilities.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Explain which part of the current workflow gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you know the change worked?
+      description: Consider the first run, reruns, existing accounts and recovery after a failure.
+    validations:
+      required: true
