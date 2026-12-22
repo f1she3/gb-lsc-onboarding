@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="336" viewBox="0 0 760 336" role="img" aria-labelledby="title description">
+  <title id="title">Onboarding web-01 with a simulated Greenbone manager</title>
+  <desc id="description">Preview proposes four objects. The first apply creates the task. The next apply reuses it and reports zero changes.</desc>
+  <style>
+    text { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 19px; fill: #b7c8db }
+    .command { fill: #f3f8ff; font-weight: bold }
+    .prompt, .ok { fill: #6ee7b7 }
+    .meta { font-family: system-ui, sans-serif; font-size: 15px; font-weight: 600; fill: #c2d4eb }
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes highlight { from { opacity: .8 } to { opacity: 1 } }
+      .preview { animation: highlight .4s .2s backwards }
+      .apply { animation: highlight .4s 1.4s backwards }
+      .rerun { animation: highlight .4s 2.6s backwards }
+    }
+  </style>
+  <rect width="760" height="336" rx="14" fill="#101b2c"/>
+  <path d="M14 0H746Q760 0 760 14V45H0V14Q0 0 14 0Z" fill="#1e3048"/>
+  <path d="M26 16l7 7-7 7m12 0h9" fill="none" stroke="#6ee7b7" stroke-width="2.5" stroke-linecap="round"/>
+  <text class="meta" x="61" y="28">gb-lsc-onboarding</text>
+  <text class="meta" x="734" y="28" text-anchor="end">Debian 12  ·  Simulated manager</text>
+  <text x="26" y="78" class="command"><tspan class="prompt">$ </tspan>./onboard preview web-01</text>
+  <g class="preview">
+    <text x="49" y="106">credential lsc-web-01-ssh: would create</text>
+    <text x="49" y="130">target lsc-web-01: would create</text>
+    <text x="49" y="154">schedule lsc-daily-2000: would create</text>
+    <text x="49" y="178">task lsc-web-01 authenticated: would create</text>
+  </g>
+  <g class="apply">
+    <text x="26" y="218" class="command"><tspan class="prompt">$ </tspan>./onboard apply web-01</text>
+    <text x="49" y="244">task lsc-web-01 authenticated: <tspan class="ok">created</tspan></text>
+  </g>
+  <g class="rerun">
+    <text x="26" y="284" class="command"><tspan class="prompt">$ </tspan>./onboard apply web-01</text>
+    <text x="49" y="310">task lsc-web-01 authenticated: <tspan class="ok">exists</tspan></text>
+    <text x="734" y="310" text-anchor="end" class="ok">changed=0</text>
+  </g>
+</svg>
