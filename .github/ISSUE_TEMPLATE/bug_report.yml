@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a reproducible problem with setup, preview, apply or a rerun.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a possible vulnerability, stop here and follow the [security policy](https://github.com/f1she3/gb-lsc-onboarding/blob/main/SECURITY.md).
+        Use fictitious examples. Keep inventories, configuration files, keys, credentials, reports and raw logs out of the issue.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did you see the problem?
+      options:
+        - Setup
+        - Preview
+        - First apply
+        - Rerun
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Versions and connection type
+      description: Include the project version or commit, operating system, Ansible and Greenbone versions, and whether you used Compose or a direct socket.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Use web-01 and 192.0.2.10 in place of real names and addresses.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: Summarize the message and whether the host was skipped, changed or left unchanged.
+    validations:
+      required: true

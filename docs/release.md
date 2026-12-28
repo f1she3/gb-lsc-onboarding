@@ -27,3 +27,19 @@ The check requires squash-only merging with the PR title, completed issues #3 th
 3. Review the full history, including commit messages, tracked files and deleted content. Check repository metadata, issues, attachments and CI logs for sensitive data before changing visibility. Keep sensitive details out of the public record.
 4. After the release PR merges, run the check again. Record the reviewed commit and outcomes in #7. Recheck if the candidate changes.
 5. Publication requires a separate maintainer decision. Follow #7 for visibility, branch rules, required jobs, secret scanning, private reporting, the signed tag and release. Verify that the tag points to the reviewed commit. The script performs none of these actions.
+
+## Publication settings
+
+Before approving visibility, review the author and committer names and email addresses across all published refs. A new no-reply address only affects future commits. Review closed conversations and historical [Actions logs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility) as well as the current tree. Record the reviewed commit and any material still awaiting approval privately.
+
+Check these settings again immediately after changing visibility. Availability depends on the repository plan.
+
+| Setting | Expected result |
+|---|---|
+| Merge methods | Squash only, using the validated PR title and an empty body |
+| Active branch ruleset targeting `main` | Require pull requests, linear history and successful status checks. Block deletion and force pushes. |
+| Required GitHub Actions checks | `checks`, `gitleaks`, `role (debian:12-slim)`, `role (debian:13-slim)`, `role (ubuntu:24.04)`, `role (rockylinux/rockylinux:9)` |
+| Secret protection | Confirm secret scanning and push protection are enabled. Keep the local hooks and Gitleaks job. |
+| Private vulnerability reporting | Enable reporting and verify the button described in [SECURITY.md](../SECURITY.md). |
+
+Confirm the rules match [CI](../.github/workflows/ci.yml) and the check names in [the release script](../scripts/check_release.py). Verify the release commit still matches the reviewed candidate before signing.

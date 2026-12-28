@@ -2,12 +2,14 @@
 
 ## Reporting a vulnerability
 
-Please report it privately with GitHub's "Report a vulnerability" button (Security tab of this repository), never in a public issue. Include the commit, what you observed and how to reproduce it. This is a personal project: expect a first answer within a week, on a best-effort basis.
+Use **Security → Report a vulnerability** on GitHub when available. If the button is missing, contact the maintainer through an existing private channel or ask for a private channel without disclosing details. Keep suspected vulnerabilities out of public issues and pull requests.
+
+Include the affected commit, expected behavior, observed impact and a minimal reproduction with fictitious data. Omit real host names, addresses, keys, credentials, inventories, logs and scan reports. The maintainer aims to acknowledge reports within a week on a best-effort basis.
 
 ## Supported versions
 
-Only the latest commit on `main`, until a first release.
+Only the latest commit on `main` is supported until the first release.
 
 ## Scope
 
-This tool configures SSH access on the hosts it onboards. In scope: anything that lets the scan account do more than run unprivileged commands from the scanner's addresses, or that exposes a private key. Vulnerabilities in Greenbone itself go to Greenbone, as its [security policy](https://github.com/greenbone/.github/blob/main/SECURITY.md) explains.
+Report problems with this project's controller, Ansible role, SSH restrictions or credential handling. For vulnerabilities in Greenbone itself, follow [Greenbone's security policy](https://github.com/greenbone/.github/blob/main/SECURITY.md).
