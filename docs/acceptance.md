@@ -14,19 +14,23 @@ docker build --build-arg UV_VERSION=0.13.13 -f tests/integration/acceptance.Dock
 docker run --rm --hostname localhost --network none onboarding-test
 ```
 
-## What remains for release
+## Live verification
+
+The first installation is required before the repository becomes public, still marked pre-alpha. The second is required for v0.1.0.
 
 Use the [README](../README.md#quick-start) as the operator guide. Complete the table for two independent Community Edition installations, each with a fresh disposable host. Two hosts on one manager cover only one installation. Record product versions and pass or fail outcomes in [#3](https://github.com/f1she3/gb-lsc-onboarding/issues/3). Leave unverified cells pending. Keep inventories, logs, addresses, account names, keys and reports out of the issue.
 
 | Evidence | Installation A | Installation B |
 |---|---|---|
-| Manager, scanner and host OS versions | Pending | Pending |
-| Operator completed setup from the README and confirmed the scanner source as seen by the host | Pending | Pending |
-| Preview identified the expected host and proposed objects without changes or a skip | Pending | Pending |
-| First apply created one credential, target, schedule and task with the intended relationships | Pending | Pending |
-| Original administrative access still works and the scan account has the intended source and forwarding restrictions | Pending | Pending |
-| An authorized report confirms SSH authentication for the expected host | Pending | Pending |
-| Second apply reached completion with zero host changes and reused the same objects | Pending | Pending |
+| Manager, scanner and host OS versions | gvmd 26.46.0 (GMP 22.7), ospd-openvas 22.10.6, openvas 23.51.0, Debian 12.15 with OpenSSH 9.2p1 | Pending |
+| Operator completed setup from the README and confirmed the scanner source as seen by the host | Pass | Pending |
+| Preview identified the expected host and proposed objects without changes or a skip | Pass | Pending |
+| First apply created one credential, target, schedule and task with the intended relationships | Pass | Pending |
+| Original administrative access still works and the scan account has the intended source and forwarding restrictions | Pass | Pending |
+| An authorized report confirms SSH authentication for the expected host | Pass | Pending |
+| Second apply reached completion with zero host changes and reused the same objects | Pass | Pending |
+
+Installation A was verified on 2026-12-28 at commit `2488d45`, with a fresh Compose project and a disposable virtual machine. The Greenbone account was created from the gvmd command line instead of the web interface. Forwarding and source restrictions were tested with a temporary key under the installed restrictions, because the manager keeps the private key.
 
 If the source address is uncertain, check the peer address in the host's SSH service log for a known scanner connection with the administrator. The controller and scanner may have different addresses. Leave this check pending if the address cannot be confirmed.
 
