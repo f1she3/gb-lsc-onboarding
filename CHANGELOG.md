@@ -24,4 +24,5 @@ The first version of `gb-lsc-onboarding` connects Linux hosts to an existing Gre
 - A skipped host alone returns exit code zero. Review warnings before treating an inventory as complete.
 - Matching objects are reused. Existing tasks keep their schedules. Key rotation, rescheduling and removal remain manual.
 - A failed apply can leave a credential or local account behind. Check [recovery and removal](docs/operations.md#recovery-and-removal) before retrying.
+- Live verification covers one Greenbone installation and one Debian 12 host. The other distributions are tested in containers with no live scanner.
 - Authentication must be confirmed in a Greenbone report. The automated test manager does not verify scanner logins.
