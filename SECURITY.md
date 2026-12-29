@@ -1,15 +1,5 @@
-# Security policy
+# Reporting a vulnerability
 
-## Reporting a vulnerability
+Use [**Report a vulnerability**](https://github.com/f1she3/gb-lsc-onboarding/security/advisories/new), not a public issue. Include the version, what happens and how to reproduce it, without real host names, addresses, keys or reports. Expect a reply within about a week.
 
-Use **Security → Report a vulnerability** on GitHub when available. If the button is missing, contact the maintainer through an existing private channel or ask for a private channel without disclosing details. Keep suspected vulnerabilities out of public issues and pull requests.
-
-Include the affected commit, expected behavior, observed impact and a minimal reproduction with fictitious data. Omit real host names, addresses, keys, credentials, inventories, logs and scan reports. The maintainer aims to acknowledge reports within a week on a best-effort basis.
-
-## Supported versions
-
-The latest release and the latest commit on `main` are supported.
-
-## Scope
-
-Report problems with this project's controller, Ansible role, SSH restrictions or credential handling. For vulnerabilities in Greenbone itself, follow [Greenbone's security policy](https://github.com/greenbone/.github/blob/main/SECURITY.md).
+The latest release and `main` are supported. For bugs in Greenbone itself, see [Greenbone's policy](https://github.com/greenbone/.github/blob/main/SECURITY.md).
