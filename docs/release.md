@@ -28,7 +28,7 @@ The check requires squash-only merging with the PR title, completed issues #3 th
 2. After verification, prepare a release PR that updates the README status, sets the project version to `0.1.0`, refreshes `uv.lock` with `uv lock` and adds a `## 0.1.0` section to the changelog. Include known limitations and recovery guidance.
 3. Review the full history, including commit messages, tracked files and deleted content. Check repository metadata, issues, attachments and CI logs for sensitive data before changing visibility. Keep sensitive details out of the public record.
 4. After the release PR merges, run the check again. Record the reviewed commit and outcomes in #7. Recheck if the candidate changes.
-5. Changing visibility and publishing the release each require a separate maintainer decision. Follow #7 for branch rules, required jobs, secret scanning, private reporting, the signed tag and release. Verify that the tag points to the reviewed commit. The script performs none of these actions.
+5. Changing visibility and publishing the release each require a separate maintainer decision. Follow #7 for branch rules, required jobs, secret scanning, private reporting, the tag and release. Use an annotated tag and verify that it points to the reviewed commit. Signing it is optional. The script performs none of these actions.
 
 ## Publication settings
 
@@ -40,8 +40,9 @@ Check these settings again immediately after changing visibility. Availability d
 |---|---|
 | Merge methods | Squash only, using the validated PR title and an empty body |
 | Active branch ruleset targeting `main` | Require pull requests, linear history and successful status checks. Block deletion and force pushes. |
+| Active tag ruleset targeting `v*` | Block deletion, updates and force pushes, so a published version cannot move. |
 | Required GitHub Actions checks | `checks`, `gitleaks`, `role (debian:12-slim)`, `role (debian:13-slim)`, `role (ubuntu:24.04)`, `role (rockylinux/rockylinux:9)` |
 | Secret protection | Confirm secret scanning and push protection are enabled. Keep the local hooks and Gitleaks job. |
 | Private vulnerability reporting | Enable reporting and verify the button described in [SECURITY.md](../SECURITY.md). |
 
-Confirm the rules match [CI](../.github/workflows/ci.yml) and the check names in [the release script](../scripts/check_release.py). Verify the release commit still matches the reviewed candidate before signing.
+Confirm the rules match [CI](../.github/workflows/ci.yml) and the check names in [the release script](../scripts/check_release.py). Verify the release commit still matches the reviewed candidate before tagging.
