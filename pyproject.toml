@@ -1,6 +1,6 @@
 [project]
 name = "gb-lsc-onboarding"
-version = "0.0.0"
+version = "0.1.0"
 description = "Onboard Linux hosts for authenticated scans in Greenbone Community Edition"
 readme = "README.md"
 license = "GPL-3.0-or-later"

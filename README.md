@@ -10,7 +10,7 @@ Normally you have to coordinate a Linux account, its SSH key and four Greenbone 
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Tested platforms](#tested-platforms) · [Operator guide](docs/operations.md)
 
-> **Pre-alpha.** Bring an existing Greenbone Community Edition installation. Start with one host. [Live verification](docs/acceptance.md#live-verification) passed on one installation. A second independent installation is still pending.
+> **Early release.** Bring an existing Greenbone Community Edition installation. Start with one host. [Live verification](docs/acceptance.md#live-verification) covers one installation and one Debian 12 host.
 
 ## Quick start
 
