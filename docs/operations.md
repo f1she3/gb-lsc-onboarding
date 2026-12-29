@@ -19,6 +19,8 @@ Set these in `inventory.ini`. Keep host names stable: Greenbone object names der
 lsc_onboarding_gvm_options=["--daily-at", "20:00", "--timezone", "Europe/Berlin"]
 ```
 
+Use plain values in the `lsc_onboarding_*` settings: Ansible expressions (`{{ … }}`) are not expanded.
+
 The scan keeps its local time when the clocks change.
 
 These apply to new objects only. To reschedule an existing task, use the Greenbone web interface.
