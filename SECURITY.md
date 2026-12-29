@@ -8,7 +8,7 @@ Include the affected commit, expected behavior, observed impact and a minimal re
 
 ## Supported versions
 
-Only the latest commit on `main` is supported until the first release.
+The latest release and the latest commit on `main` are supported.
 
 ## Scope
 
