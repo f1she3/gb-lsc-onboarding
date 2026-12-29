@@ -1,11 +1,4 @@
 ---
-# Onboard every host of the inventory for authenticated scans: validate, prepare, install, schedule.
-#   uv run ansible-playbook -i <inventory> playbooks/onboard.yml --check --diff
-# For one host, use ./onboard init, then ./onboard preview HOST and ./onboard apply HOST.
-# Logging in with a password (-k, -K) or a key: README.md, "Access to your hosts".
-
-# Before anything changes, in gvmd or on a host: a host Ansible cannot log in to, or become root on,
-# gets a message naming the fix and leaves the run (docs/design.md, D7).
 - name: Check access to every host
   hosts: scan_targets
   gather_facts: false # gathering facts needs the login this play checks
@@ -33,7 +26,7 @@
       ansible.builtin.fail:
         msg: >-
           {{ lsc_onboarding_hints[lsc_onboarding_cause] }}
-          Nothing was created in Greenbone for this host. See README.md, "Access to your hosts".
+          Nothing was created in Greenbone for this host. See docs/operations.md, "SSH and sudo".
       vars:
         lsc_onboarding_error: "{{ lsc_onboarding_login.msg | default('') | regex_replace('^Task failed: ', '') | trim }}"
         lsc_onboarding_cause: >-
@@ -78,14 +71,14 @@
       become: true
       changed_when: false
       check_mode: false
-      ignore_errors: true # explained by the next task
+      ignore_errors: true
       register: lsc_onboarding_root
 
     - name: Explain why Ansible is not root
       ansible.builtin.fail:
         msg: >-
           {{ lsc_onboarding_hints[lsc_onboarding_cause] }}
-          Nothing was created in Greenbone for this host. See README.md, "Access to your hosts".
+          Nothing was created in Greenbone for this host. See docs/operations.md, "SSH and sudo".
       vars:
         lsc_onboarding_uid: "{{ lsc_onboarding_root.stdout | default('') | trim }}"
         # Sudo's own refusal ("... is not in the sudoers file.") comes back as the module's output.

@@ -35,7 +35,7 @@ def test_quickstart(tmp_path, scenario):
     inventory.write_text((ROOT / "examples/inventory.example.ini").read_text())
     if scenario == "mixed":
         inventory.write_text(inventory.read_text().replace("# db-01 ", "db-01 "))
-    # The access check lets only root go on (docs/design.md, D7): a stand-in for sudo gives it.
+    # The access check lets only root go on: a stand-in for sudo gives it.
     fake_root = tmp_path / "fake-root"
     fake_root.mkdir()
     (fake_root / "id").write_text(FAKE_ID.format(uid=0))
@@ -63,7 +63,6 @@ def test_quickstart(tmp_path, scenario):
             extra["scan_account_pubkey"] = "ssh-rsa AAAAfictiveoverride"
         if scenario == "bad_options":
             extra["lsc_onboarding_gvm_options"] = ["--gmp-password=never-print-this"]
-        # Exercise the relative paths exactly as the README uses them, away from local secrets.
         shutil.copy(ROOT / "ansible.cfg", tmp_path)
         for name in ("scripts", "playbooks", "roles"):
             shutil.copytree(ROOT / name, tmp_path / name)

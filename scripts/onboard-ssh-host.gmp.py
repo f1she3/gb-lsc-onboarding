@@ -12,8 +12,8 @@ Run it with gvm-script, as a dedicated gvmd user with the User role, never admin
         [--scan-config "Full and fast"] [--port-list "All IANA assigned TCP"]
         [--scanner "OpenVAS Default"] [--alive-test "Consider Alive"]
 
-Options go after <name> and <host>: gvm-script parses the command line first, and takes the
-value of an option placed before them for the name.
+Options go after <name> and <host>: gvm-script would take the value of an earlier option for
+the name.
 
 Contract:
 
@@ -315,8 +315,7 @@ def onboard(gmp: Gmp, wanted: Namespace) -> str | None:
     schedule = _find(gmp.get_schedules, "schedule", names["schedule"])
     task = _find(gmp.get_tasks, "task", names["task"])
     _check_conflicts(wanted, names, credential, target, schedule, task)
-    # The operator may have edited the task in the web interface. Show drift
-    # without changing any existing scan policy.
+    # Report drift, change nothing.
     for obj, kind, expected, label in (
         (target, "port_list", port_list_id, "port list"),
         (task, "scanner", scanner_id, "scanner"),

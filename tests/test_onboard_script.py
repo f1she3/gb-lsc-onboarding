@@ -62,9 +62,6 @@ def _element(gvmd: FakeGvmd, kind: str, name: str):
     return element
 
 
-# What it creates
-
-
 def test_new_host_gets_the_four_objects_and_prints_only_the_key(gvmd, capsys):
     _run(gvmd)
     output = capsys.readouterr()
@@ -125,9 +122,6 @@ def test_key_is_printed_on_one_line(gvmd, capsys):
     assert capsys.readouterr().out == KEY + "\n"
 
 
-# What it reuses
-
-
 def test_rerun_creates_nothing_and_prints_the_same_key(gvmd, capsys):
     _run(gvmd)
     capsys.readouterr()
@@ -167,9 +161,6 @@ def test_rescheduled_task_is_left_alone(gvmd, capsys):
     _run(gvmd, "--daily-at", "21:00")
     assert gvmd.created() == []
     assert "is not on schedule lsc-daily-2100 and is left as it is" in capsys.readouterr().err
-
-
-# What it refuses
 
 
 def test_conflicts_stop_the_run_before_anything_is_created(gvmd, capsys):
@@ -262,9 +253,6 @@ def test_addresses_and_host_names_are_accepted(gvmd, host):
 def test_bad_options_are_refused(gvmd, options):
     _run(gvmd, *options, code=2)
     assert gvmd.created() == []
-
-
-# Under the real gvm-script, with the command line of the playbook
 
 
 def _gvm_script(tmp_path: Path, gvmd: FakeGvmd, config: str, check: bool = False, **variables):
@@ -362,8 +350,6 @@ def test_standalone_refuses_admin_before_requests(capsys):
 
 
 def test_fictive_inventory_shares_schedule_and_reruns_cleanly(gvmd, capsys):
-    # Exercise lookups as the manager fills up. This measures the in-memory
-    # path only, without process startup, network, feed or scan costs.
     for rerun in (False, True):
         for number in range(1, 201):
             _run(gvmd, name=f"host-{number}", host=f"192.0.2.{number}")

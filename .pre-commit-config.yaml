@@ -1,5 +1,3 @@
-# Local hooks only: no third-party code is fetched to run these checks.
-# Install with: pre-commit install
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 repos:
   - repo: local
@@ -29,9 +27,8 @@ repos:
         pass_filenames: false
         files: ^(roles|playbooks)/
         stages: [pre-commit]
-      # Commit messages: CONTRIBUTING.md, rules 1, 2 and 4. CI runs these three hooks on every
-      # pushed commit and on pull request titles; tests/test_commit_checks.py pins what they accept.
-      # pygrep matches bytes, not characters: write non-ASCII as UTF-8 byte escapes.
+      # CI runs the three commit-msg hooks too. pygrep matches bytes, not characters: write
+      # non-ASCII as UTF-8 byte escapes.
       - id: conventional-commit
         name: conventional commit header
         entry: '\A(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: \S'
@@ -47,7 +44,6 @@ repos:
         stages: [commit-msg]
       - id: no-tool-attribution
         name: no tool attribution in the commit message
-        # A "Generated with" footer, a session trailer or link, a tool or a bot as co-author.
         entry: '(?i)^(?!#)(\W*generated (with|by)\b|[a-z]+-session:|.*claude\.ai/code|.*co-authored-by:.*(noreply@|\[bot\]|copilot@|@anthropic\.com))'
         language: pygrep
         stages: [commit-msg]

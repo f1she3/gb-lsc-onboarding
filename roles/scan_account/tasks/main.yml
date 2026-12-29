@@ -6,7 +6,7 @@
     fail_msg: "Expected exactly one SSH public key from gvmd."
     quiet: true
 
-# Also run for standalone role users. Recheck ownership after the controller call.
+# Repeated here: ownership may have changed since the playbook's first check.
 - name: Check prerequisites before managing the account
   ansible.builtin.import_tasks: preflight.yml
 

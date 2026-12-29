@@ -1,6 +1,5 @@
 ARG DISTRO=debian:12-slim
 FROM ${DISTRO}
-# Distribution packages provision the isolated SSH service. No ports are exposed.
 RUN if command -v apt-get >/dev/null; then \
         apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         python3-venv openssh-server sudo; \

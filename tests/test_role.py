@@ -1,4 +1,4 @@
-"""Guards on roles/scan_account that need no Ansible run (docs/design.md, D3 and D4)."""
+"""Guards on roles/scan_account that need no Ansible run."""
 
 import importlib.util
 from pathlib import Path

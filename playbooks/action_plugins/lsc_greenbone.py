@@ -80,7 +80,7 @@ def command(root, launch, options, compose):
             value = next(pairs, "")
         if name not in OPTIONS or not value or value.startswith("-"):
             raise InputError(
-                "Invalid or reserved GMP option. Check lsc_onboarding_gvm_options in the README."
+                'Invalid or reserved GMP option. See "Inventory options" in docs/operations.md.'
             )
     config = root / launch[2]
     check_config(config)

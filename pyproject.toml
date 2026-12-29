@@ -5,7 +5,7 @@ description = "Onboard Linux hosts for authenticated scans in Greenbone Communit
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
-# The script runs inside gvm-tools, which brings python-gvm: nothing to install at run time.
+# The Greenbone script runs inside gvm-tools, which brings python-gvm.
 dependencies = []
 
 [dependency-groups]

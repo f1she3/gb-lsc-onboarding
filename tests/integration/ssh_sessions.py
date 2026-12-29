@@ -107,7 +107,6 @@ def main():
     )
     if not Path("/.dockerenv").exists() or external or not ip_address(ADDRESS).is_loopback:
         raise RuntimeError("Run only inside the disposable Docker image with --network none")
-    # Paramiko keeps the disposable signer in memory. Only the public part leaves this process.
     signer = paramiko.RSAKey.generate(3072)
     public = f"{signer.get_name()} {signer.get_base64()}"
     install(public, "198.51.100.5")
