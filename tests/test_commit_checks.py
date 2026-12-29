@@ -1,4 +1,4 @@
-"""The commit-msg hooks enforce CONTRIBUTING.md, rules 1, 2 and 4, and refuse nothing else.
+"""The commit-msg hooks enforce CONTRIBUTING.md and refuse nothing else.
 
 CI runs the same hooks on every pushed commit and on pull request titles.
 """

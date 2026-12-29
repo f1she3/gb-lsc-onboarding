@@ -1,5 +1,5 @@
-"""The access check lets only hosts Ansible can log in to, as root, reach the onboarding play
-(docs/design.md, D7). The playbook runs here for real, offline, against local stand-ins."""
+"""The access check lets only hosts Ansible can log in to, as root, reach the onboarding play.
+The playbook runs here for real, offline, against local stand-ins."""
 
 import json
 import os

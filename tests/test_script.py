@@ -1,4 +1,4 @@
-"""The Greenbone-side scripts keep the conventions of gvm-tools scripts (CONTRIBUTING.md, 10)."""
+"""The Greenbone-side scripts keep the conventions of gvm-tools scripts."""
 
 from pathlib import Path
 

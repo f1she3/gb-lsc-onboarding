@@ -1,5 +1,4 @@
 version: 2
-# Commit headers are Conventional Commits (CONTRIBUTING.md, rule 2): "ci(deps): bump ...".
 updates:
   - package-ecosystem: github-actions
     directory: /
